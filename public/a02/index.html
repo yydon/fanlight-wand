@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>手燈連線測試 • Fanlight Wand</title>
+  <link rel="stylesheet" href="../styles/base.css">
+  <style>
+    section + section { margin-top: 1rem; }
+    button, select { font: inherit; padding: .65rem; border: 0; border-radius: .6rem; }
+    button { background: #393956; color: inherit; }
+    button:disabled { opacity: .5; }
+    #choose { background: #77f7dc; color: #101122; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .75rem 0; }
+    #log { font-size: .9rem; overflow-wrap: anywhere; padding-left: 1.5rem; }
+    #log li:first-child { color: #77f7dc; }
+  </style>
+  <script type="module" src="./probe.js"></script>
+</head>
+<body>
+<main>
+  <a href="../">← 回首頁</a>
+  <h1>手燈連線測試</h1>
+  <section>
+    <h2>1　連接一支手燈</h2>
+    <p>確認實體型號並開啟配對模式。只在按下顏色按鈕時送出一筆指令。</p>
+    <div class="row">
+      <select id="model" aria-label="手燈型號"><option>QWER</option><option>NMIXX</option></select>
+      <button id="choose" disabled>手動選取</button>
+      <button id="restore" disabled>取回已授權手燈</button>
+      <button id="disconnect" disabled>中斷連線</button>
+    </div>
+    <p id="connection" role="status">尚未連線</p>
+    <div class="row">
+      <button id="blue" disabled>測試藍光</button>
+      <button id="off" disabled>熄燈</button>
+    </div>
+    <p>請目視確認顏色。中斷連線不會主動熄燈。</p>
+  </section>
+  <section>
+    <h2>2　重開與離線測試</h2>
+    <p>每種型號只在此瀏覽器保存一個測試 ID。重開本頁後先取回，若無法取回，請手動選取同一支手燈比對。</p>
+    <button id="clear">清除此型號的測試 ID</button>
+    <dl>
+      <div><dt>載入來源</dt><dd id="source">網路或瀏覽器</dd></div>
+      <div><dt>離線測試頁</dt><dd id="cache">準備中</dd></div>
+    </dl>
+    <p>準備完成後關閉網路、保留藍牙，重新開啟此網址。</p>
+    <ol id="log" aria-live="polite"></ol>
+  </section>
+</main>
+</body>
+</html>

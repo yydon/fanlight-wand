@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101122">
+  <title>Fanlight Wand • 通用手燈控制器</title>
+  <link rel="icon" href="./icons/wand.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles/base.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="./icons/wand.svg" alt="" width="80" height="80">
+      <p>FANLIGHT WAND</p>
+      <h1>通用手燈控制器</h1>
+    </header>
+    <section aria-labelledby="checks">
+      <h2 id="checks">瀏覽器環境</h2>
+      <dl>
+        <div><dt>安全環境</dt><dd id="secure">檢查中</dd></div>
+        <div><dt>Web Bluetooth</dt><dd id="bluetooth">檢查中</dd></div>
+      </dl>
+      <p id="status" role="status">正在載入模組…</p>
+      <p><a href="./a02/">開啟手燈連線測試 →</a></p>
+      <noscript>請啟用 JavaScript 後重新載入。</noscript>
+    </section>
+  </main>
+</body>
+</html>
