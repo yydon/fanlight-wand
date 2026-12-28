@@ -26,3 +26,10 @@ dd { margin: 0; color: #ffcb88; }
 dd[data-ok="true"] { color: #77f7dc; }
 section p { margin: 0; font-size: .9rem; color: #c6c5dd; }
 a { color: #9ceadb; display: inline-block; padding-block: .6rem; }
+.language {
+  margin-left: auto; font: inherit; font-size: .95rem; color: #f4f2ff;
+  background: #252442; border: 1px solid #66648b; border-radius: .7rem;
+  padding: .5rem; min-height: 44px;
+}
+main > .language { float: right; }
+#language-note:not(:empty) { color: #ffcb88; margin-block: .8rem; }

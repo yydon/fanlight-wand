@@ -62,8 +62,8 @@ test("offline fallback serves only the probe assets", async () => {
     listeners.fetch({ request: new Request(new URL(path, scope)), respondWith: p => response = p });
     return response;
   }
-  assert.match(await (await offline("./")).text(), /離線快取/);
-  for (const path of ["probe.js", "ble.js", "../styles/base.css"]) {
+  assert.match(await (await offline("./")).text(), /data-i18n="offline"/);
+  for (const path of ["probe.js", "ble.js", "../styles/base.css", "../src/i18n/index.js", "../src/i18n/en.js", "../src/i18n/zh-Hant.js"]) {
     assert.ok((await (await offline(path)).text()).length);
   }
   assert.equal(offline("../"), undefined);

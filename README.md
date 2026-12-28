@@ -2,6 +2,18 @@
 
 使用原生 HTML、CSS 與 JavaScript ES Modules。A01 首頁顯示安全環境與 Web Bluetooth 介面偵測結果，不會掃描裝置或要求授權。首頁另提供獨立的 A02 實機測試頁。
 
+## 介面語言
+
+首頁與連線測試頁右上方可切換正體中文及 English。首次開啟預設正體中文，選擇後會立即套用並記住偏好。切換時保留草稿及自訂名稱，無須重新連線。
+
+## 快選區管理
+
+1. 初次使用先在連線測試頁選取手燈。回首頁確認測試紀錄的型號後，按「儲存」加入記憶清單。測試頁每種型號只保留一個基準 ID，若要換另一支同型號手燈，先中斷連線並清除該型號的測試 ID。已儲存到首頁的手燈不受影響。
+2. 選擇「新增快選區」，填寫名稱、勾選至少一支手燈後儲存。點選快選區即可分別修改名稱和成員。
+3. 點選「管理」可拖曳把手、用箭頭排序或刪除快選區，按「儲存」後套用。取消或返回會提示是否放棄未儲存的變更。
+
+目前快選區只管理設定，實體燈光測試仍由 A02 頁面提供。
+
 ## 本機啟動
 
 在專案根目錄使用 Python 3.10 以上版本執行，無需安裝套件。
@@ -37,6 +49,18 @@ node --test tests/unit/*.test.mjs tests/integration/*.test.mjs
 ```
 
 第一條指令使用 Python 標準函式庫，自動啟停本機臨時伺服器，驗證首頁、資源類型及網站目錄邊界。測試日誌中的 404 是預期結果。第二條指令使用 Node.js 檢查入口語法。第三條使用 Node.js 22.7 以上版本執行單元與整合測試。詳見 [A03 模擬工具與使用範例](tests/fakes/README.md)。
+
+### B04 瀏覽器驗證（選用）
+
+使用獨立的 Playwright 安裝與 Chromium 檢查手機版操作。測試透過路由載入 public/ 檔案，使用隔離的測試資料，不連接真實手燈。
+
+```sh
+npm install --prefix /tmp/wand-b04 playwright
+/tmp/wand-b04/node_modules/.bin/playwright install chromium
+NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/b04.cjs
+```
+
+若已有 Chromium，可設定環境變數 `CHROMIUM_PATH` 指定執行檔。
 
 ## 目錄
 

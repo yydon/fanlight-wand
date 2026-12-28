@@ -1,3 +1,10 @@
+import { t, setupLanguage } from "./i18n/index.js";
+import { createSettingsRepository } from "./storage/repository.js";
+import { createSettings } from "./app/settings.js";
+import { createNavigation } from "./app/navigation.js";
+import { renderHome, renderOrder, renderZone } from "./ui/home.js";
+import { renderZoneEditor } from "./ui/zone-editor.js";
+
 function showCheck(id, passed, label) {
   const result = document.getElementById(id);
   result.dataset.ok = String(passed);
@@ -7,14 +14,119 @@ function showCheck(id, passed, label) {
 const secure = window.isSecureContext;
 const hasBluetooth = typeof navigator.bluetooth?.requestDevice === "function";
 
-showCheck("secure", secure, secure ? "已啟用" : "未啟用");
-showCheck("bluetooth", hasBluetooth, hasBluetooth ? "可用" : "未偵測到");
+function renderChecks() {
+  showCheck("secure", secure, secure ? t("enabled") : t("disabled"));
+  showCheck("bluetooth", hasBluetooth, hasBluetooth ? t("available") : t("missing"));
 
-const statusElement = document.getElementById("status");
-if (!secure) {
-  statusElement.textContent = "請以 HTTPS 或本機 localhost 開啟此頁。";
-} else if (!hasBluetooth) {
-  statusElement.textContent = "請檢查瀏覽器設定，或使用 Android Chrome 或 iPhone Bluefy 開啟。";
-} else {
-  statusElement.textContent = "已偵測到藍牙介面，尚未測試手燈連線。";
+  const statusElement = document.getElementById("status");
+  if (!secure) {
+    statusElement.textContent = t("insecure");
+  } else if (!hasBluetooth) {
+    statusElement.textContent = t("unsupported");
+  } else {
+    statusElement.textContent = t("detected");
+  }
 }
+
+const root = document.getElementById("app");
+const errorBox = document.getElementById("error");
+const repository = createSettingsRepository();
+const settings = createSettings(repository);
+const navigation = createNavigation({ render: page => attempt(() => render(page)) });
+
+function attempt(action) {
+  errorBox.textContent = "";
+  try {
+    action();
+  } catch (error) {
+    errorBox.textContent = error.message;
+    errorBox.scrollIntoView({ block: "nearest" });
+  }
+}
+
+// The probe keeps one baseline per model. Only an explicit save imports it.
+function probeCandidates(devices) {
+  return ["QWER", "NMIXX"].flatMap(model => {
+    const deviceId = localStorage.getItem("fanlight-wand.a02." + model);
+    if (!deviceId || devices.some(device => device.deviceId === deviceId)) return [];
+    return [{ deviceId, profileId: model.toLowerCase() }];
+  });
+}
+
+function remember(candidate) {
+  attempt(() => {
+    const data = settings.load();
+    if (!probeCandidates(data.devices).some(d =>
+      d.deviceId === candidate.deviceId && d.profileId === candidate.profileId)) {
+      throw new Error(t("changed"));
+    }
+    data.devices.push(candidate);
+    repository.save(data);
+    render(navigation.current);
+  });
+}
+
+function openScreen(screen, draft) {
+  history.pushState({ depth: depth + 1 }, "");
+  depth++;
+  navigation.open(screen, draft);
+}
+
+function save() {
+  attempt(() => {
+    navigation.save();
+    // The draft has already been popped by save().
+    depth--;
+    history.back();
+  });
+}
+
+function render({ screen, draft }) {
+  const { devices, zones } = settings.load();
+  const back = () => history.back();
+  const actions = { back, save };
+  if (screen.type === "home") {
+    renderHome(root, { devices, zones }, {
+      remember,
+      manage: () => attempt(() => openScreen({ type: "order" }, settings.editZoneList())),
+      create: () => attempt(() => openScreen({ type: "new" }, settings.newZone())),
+      select: id => openScreen({ type: "zone", id })
+    }, probeCandidates(devices));
+  } else if (screen.type === "order") {
+    renderOrder(root, zones, draft, actions);
+  } else if (screen.type === "zone") {
+    const zone = zones.find(z => z.id === screen.id);
+    if (!zone) throw new Error(t("removed"));
+    const edit = field => attempt(() => openScreen({ type: field }, settings.editZone(zone.id, field)));
+    renderZone(root, zone, devices, { back, rename: () => edit("name"), members: () => edit("deviceIds") });
+  } else {
+    renderZoneEditor(root, screen.type, draft, devices, actions);
+  }
+  document.getElementById("checks").hidden = screen.type !== "home";
+  root.querySelector("h1").tabIndex = -1;
+  root.querySelector("h1").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+
+let depth = 0;
+history.replaceState({ depth }, "");
+setupLanguage(() => {
+  renderChecks();
+  if (navigation.current) attempt(() => render(navigation.current));
+  else navigation.open({ type: "home" });
+});
+window.addEventListener("popstate", event => {
+  const target = event.state?.depth ?? 0;
+  if (target > depth) {
+    // Discarded editors must not be resurrected by Forward.
+    history.back();
+    return;
+  }
+  while (depth > target) {
+    if (!navigation.back()) {
+      history.pushState({ depth }, "");
+      break;
+    }
+    depth--;
+  }
+});

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>手燈連線測試 • Fanlight Wand</title>
+  <title data-i18n="probeTitle">手燈連線測試 • Fanlight Wand</title>
   <link rel="stylesheet" href="../styles/base.css">
   <style>
     section + section { margin-top: 1rem; }
@@ -19,33 +19,35 @@
 </head>
 <body>
 <main>
-  <a href="../">← 回首頁</a>
-  <h1>手燈連線測試</h1>
+  <select class="language" data-label="language" aria-label="語言"></select>
+  <div id="language-note" role="status"></div>
+  <a href="../" data-i18n="home">← 回首頁</a>
+  <h1 data-i18n="probe">手燈連線測試</h1>
   <section>
-    <h2>1　連接一支手燈</h2>
-    <p>確認實體型號並開啟配對模式。只在按下顏色按鈕時送出一筆指令。</p>
+    <h2 data-i18n="step1">1　連接一支手燈</h2>
+    <p data-i18n="pair">確認實體型號並開啟配對模式。只在按下顏色按鈕時送出一筆指令。</p>
     <div class="row">
-      <select id="model" aria-label="手燈型號"><option>QWER</option><option>NMIXX</option></select>
-      <button id="choose" disabled>手動選取</button>
-      <button id="restore" disabled>取回已授權手燈</button>
-      <button id="disconnect" disabled>中斷連線</button>
+      <select id="model" aria-label="手燈型號" data-label="model"><option>QWER</option><option>NMIXX</option></select>
+      <button id="choose" disabled data-i18n="choose">手動選取</button>
+      <button id="restore" disabled data-i18n="restore">取回已授權手燈</button>
+      <button id="disconnect" disabled data-i18n="disconnect">中斷連線</button>
     </div>
-    <p id="connection" role="status">尚未連線</p>
+    <p id="connection" role="status" data-i18n="disconnected">尚未連線</p>
     <div class="row">
-      <button id="blue" disabled>測試藍光</button>
-      <button id="off" disabled>熄燈</button>
+      <button id="blue" disabled data-i18n="blue">測試藍光</button>
+      <button id="off" disabled data-i18n="off">熄燈</button>
     </div>
-    <p>請目視確認顏色。中斷連線不會主動熄燈。</p>
+    <p data-i18n="verify">請目視確認顏色。中斷連線不會主動熄燈。</p>
   </section>
   <section>
-    <h2>2　重開與離線測試</h2>
-    <p>每種型號只在此瀏覽器保存一個測試 ID。重開本頁後先取回，若無法取回，請手動選取同一支手燈比對。</p>
-    <button id="clear">清除此型號的測試 ID</button>
+    <h2 data-i18n="step2">2　重開與離線測試</h2>
+    <p data-i18n="baseline">每種型號只在此瀏覽器保存一個測試 ID。重開本頁後先取回，若無法取回，請手動選取同一支手燈比對。</p>
+    <button id="clear" data-i18n="clear">清除此型號的測試 ID</button>
     <dl>
-      <div><dt>載入來源</dt><dd id="source">網路或瀏覽器</dd></div>
-      <div><dt>離線測試頁</dt><dd id="cache">準備中</dd></div>
+      <div><dt data-i18n="source">載入來源</dt><dd id="source" data-i18n="network">網路或瀏覽器</dd></div>
+      <div><dt data-i18n="cache">離線測試頁</dt><dd id="cache" data-i18n="preparing">準備中</dd></div>
     </dl>
-    <p>準備完成後關閉網路、保留藍牙，重新開啟此網址。</p>
+    <p data-i18n="offlineHelp">準備完成後關閉網路、保留藍牙，重新開啟此網址。</p>
     <ol id="log" aria-live="polite"></ol>
   </section>
 </main>

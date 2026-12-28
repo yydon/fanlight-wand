@@ -1,3 +1,4 @@
+import { t, setupLanguage } from "../src/i18n/index.js";
 import { choose, restore, connect, send } from "./ble.js";
 
 const el = id => document.getElementById(id);
@@ -7,15 +8,20 @@ const storageKey = () => "fanlight-wand.a02." + el("model").value;
 let device, channel, busy = false;
 let generation = 0;
 
-function log(message) {
+const messages = [];
+function log(key, model, detail) {
   const item = document.createElement("li");
-  item.textContent = message;
+  const update = () => {
+    item.textContent = detail ? [model, detail, key && t(key)].filter(Boolean).join(" ") : t(key, { model });
+  };
+  messages.push(update);
+  update();
   el("log").prepend(item);
 }
 
 function render() {
-  el("connection").textContent = channel ? el("model").value + " 已連線" :
-    busy ? "處理中…" : "尚未連線";
+  el("connection").textContent = channel ? t("connected", { model: el("model").value }) :
+    busy ? t("busy") : t("disconnected");
   for (const id of ["choose", "restore"]) el(id).disabled = !supported || busy || !!device;
   for (const id of ["blue", "off"]) el(id).disabled = busy || !channel;
   el("disconnect").disabled = !device;
@@ -36,7 +42,7 @@ function storedId() {
   try {
     return localStorage.getItem(storageKey());
   } catch {
-    log("無法讀取本機 ID，請手動選取。");
+    log("readId");
     return null;
   }
 }
@@ -50,39 +56,39 @@ async function run(action) {
   try {
     if (action === "blue" || action === "off") {
       await send(channel, model, action === "blue" ? 255 : 0);
-      if (token === generation) log(model + (action === "blue" ? " 藍光" : " 熄燈") + "寫入完成，請目視確認。");
+      if (token === generation) log(action === "blue" ? "sentBlue" : "sentOff", model);
       return;
     }
     const baseline = storedId();
     const selected = action === "choose" ? await choose(bluetooth, model) : await restore(bluetooth, baseline);
     if (token !== generation) return;
     if (!selected) {
-      log(model + " 無法取回或未有紀錄，請手動選取。");
+      log("noRecord", model);
       return;
     }
     device = selected;
     device.addEventListener("gattserverdisconnected", disconnect);
     render();
-    if (baseline) log(model + (baseline === device.id ? " ID 相同" : " ID 不同，保留原紀錄"));
+    if (baseline) log(baseline === device.id ? "same" : "different", model);
     const ready = await connect(selected, model);
     if (token !== generation) {
       if (device !== selected) selected.gatt.disconnect();
       return;
     }
     channel = ready;
-    log(model + (action === "choose" ? " 手動選取成功" : " 已授權裝置取回成功"));
+    log(action === "choose" ? "chosen" : "restored", model);
     if (!baseline && device.id) {
       try {
         localStorage.setItem(storageKey(), device.id);
-        log(model + " 測試 ID 已保存");
+        log("saved", model);
       } catch {
-        log("無法保存測試 ID");
+        log("failedSave");
       }
     }
   } catch (error) {
     if (token !== generation) return;
     if (!(action === "choose" && !device && error.name === "NotFoundError")) {
-      log(model + " " + error.message + (action === "restore" ? "，請改用手動選取。" : ""));
+      log(action === "restore" ? "manual" : null, model, error.message);
     }
     if (!channel) disconnect();
   } finally {
@@ -98,23 +104,27 @@ el("disconnect").onclick = disconnect;
 el("clear").onclick = () => {
   try {
     localStorage.removeItem(storageKey());
-    log(el("model").value + " 測試 ID 已清除");
+    log("cleared", el("model").value);
   } catch {
-    log("無法清除測試 ID");
+    log("failedClear");
   }
 };
 window.addEventListener("pagehide", disconnect);
-render();
-if (!supported) log("請確認 HTTPS 與 Web Bluetooth 支援。");
-log(typeof bluetooth?.getDevices === "function" ? "支援查詢授權裝置" : "無查詢介面，請手動選取。");
+setupLanguage(() => {
+  render();
+  for (const update of messages) update();
+});
+if (!supported) log("checkSupport");
+log(typeof bluetooth?.getDevices === "function" ? "lookup" : "noLookup");
 
 async function prepareOffline() {
   try {
     await navigator.serviceWorker.register("./sw.js");
     await navigator.serviceWorker.ready;
-    el("cache").textContent = "準備完成";
+    el("cache").dataset.i18n = "ready";
   } catch {
-    el("cache").textContent = "無法啟用";
+    el("cache").dataset.i18n = "unavailable";
   }
+  el("cache").textContent = t(el("cache").dataset.i18n);
 }
 prepareOffline();

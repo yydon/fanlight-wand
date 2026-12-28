@@ -1,3 +1,4 @@
+import { t } from "../src/i18n/index.js";
 // Based on the control frames in ref/lightstick.1yeol.fans.har.
 const shared = "00000000-0000-1000-8000-00805f9b34fb";
 const profiles = {
@@ -28,7 +29,7 @@ export async function connect(device, model) {
   const service = await server.getPrimaryService(profile.service);
   const channel = await service.getCharacteristic(profile.characteristic);
   const { write, writeWithoutResponse } = channel.properties;
-  if (!write && !writeWithoutResponse) throw new Error("此特徵值不可寫入");
+  if (!write && !writeWithoutResponse) throw new Error(t("notWritable"));
   return channel;
 }
 

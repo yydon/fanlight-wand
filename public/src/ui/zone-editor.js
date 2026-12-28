@@ -1,0 +1,55 @@
+import { t } from "../i18n/index.js";
+import { button } from "./home.js";
+
+export function renderZoneEditor(root, field, draft, devices, actions) {
+  const creating = field === "new";
+  root.innerHTML = `<h1></h1><form>
+    <section><label>${t("groupName")}<input type="text" placeholder="${t("example")}" required></label></section>
+    <section><h2>${t("chooseMembers")}</h2><p>${t("chooseHint")}</p></section>
+    <div class="actions"></div></form>`;
+  root.querySelector("h1").textContent = creating ? t("newGroup") : field === "name" ? t("rename") : t("editMembers");
+  const [nameArea, memberArea] = root.querySelectorAll("section");
+  const input = nameArea.querySelector("input");
+  const members = creating ? draft.value.deviceIds : draft.value;
+  const save = button(t("save"), null, "primary");
+  save.type = "submit";
+  const form = root.querySelector("form");
+  form.querySelector(".actions").append(button(t("cancel"), actions.back), save);
+  function update() {
+    save.disabled = !draft.dirty || (field !== "deviceIds" && !input.value.trim()) ||
+      (field !== "name" && !members.length);
+  }
+  if (field === "deviceIds") nameArea.remove();
+  else {
+    input.value = creating ? draft.value.name : draft.value;
+    input.oninput = () => {
+      if (creating) draft.value.name = input.value;
+      else draft.value = input.value;
+      update();
+    };
+  }
+  if (field === "name") memberArea.remove();
+  else {
+    if (!devices.length) memberArea.querySelector("p").textContent =
+      t("noDevices");
+    for (const device of devices) {
+      const label = document.createElement("label");
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = members.includes(device.deviceId);
+      check.onchange = () => {
+        const index = members.indexOf(device.deviceId);
+        if (check.checked && index < 0) members.push(device.deviceId);
+        if (!check.checked && index >= 0) members.splice(index, 1);
+        update();
+      };
+      label.append(check, device.name);
+      memberArea.append(label);
+    }
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (!save.disabled) actions.save();
+  };
+  update();
+}
