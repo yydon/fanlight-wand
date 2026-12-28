@@ -40,6 +40,18 @@ python3 -m http.server 8443 --bind 192.168.1.20 --directory public \
 
 開啟 [本機測試頁](http://localhost:8000/a02/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。選定對應型號後手動連線，測試藍光與熄燈。離線時請直接重開同一個 `/a02/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
 
+### Windows Chrome 授權取回設定
+
+本次 Windows Chrome 159.0.8154.113（正式版本，64 位元）與 QWER 實測，在開啟下列設定並重新建立測試 ID 後，已成功取回授權裝置。若操作紀錄顯示「無查詢介面，請手動選取」，可依以下步驟進行實驗功能測試：
+
+1. 在網址列開啟 `chrome://flags/#enable-experimental-web-platform-features`，將 **Experimental Web Platform features** 設為 **Enabled**。
+2. 開啟 `chrome://flags/#enable-web-bluetooth-new-permissions-backend`，若此項存在，將它設為 **Enabled**。
+3. 按 **Relaunch** 重啟 Chrome，以相同瀏覽器設定檔及完整網址開啟 A02，確認操作紀錄顯示「支援查詢授權裝置」。
+4. 選擇 QWER 並「手動選取」同一支手燈。若出現「ID 不同，保留原紀錄」，先記錄比對結果，再中斷連線、點「清除此型號的測試 ID」，重新手動選取，確認出現「測試 ID 已保存」。舊基準 ID 不會被自動覆蓋，保留舊 ID 可能導致授權清單無法匹配。
+5. 中斷連線後點「取回已授權手燈」；成功後，再關閉並重開同一網址測試取回。
+
+實驗旗標的可用性可能隨 Chrome 版本改變；若找不到設定或仍無查詢介面，請使用「手動選取」重連。開啟旗標後的測試應另記一輪，與預設設定的結果分開。相關介面及旗標說明見 [Web Bluetooth 實作狀態](https://github.com/whatwg/bluetooth/blob/main/implementation-status.md)。
+
 ## 測試
 
 ```sh
