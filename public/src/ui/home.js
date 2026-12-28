@@ -15,6 +15,7 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
     <div class="zones"></div>
     <section class="devices">
       <div class="bar"><h2>${t("devices")}</h2><a href="./a02/">${t("probeLinkShort")}</a></div>
+      <div class="device-toolbar"></div><div class="saved-devices"></div>
       <div class="list"></div>
     </section>`;
   const bar = root.querySelector(".bar");
@@ -40,21 +41,19 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
   if (devices.length) {
     list.append(button(t("add"), actions.create, "primary"));
   } else if (!candidates.length) {
-    const link = document.createElement("a");
-    link.href = "./a02/";
-    link.className = "primary";
-    link.textContent = t("connectFirst");
-    list.append(link);
+    const connect = button(t("connectFirst"), actions.addDevice, "primary");
+    connect.dataset.bluetooth = "true";
+    connect.disabled = !actions.canConnect;
+    list.append(connect);
   }
   const devicesList = root.querySelector(".list");
   if (!devices.length && !candidates.length) {
     devicesList.innerHTML = `<p>${t("instructions")}</p>`;
   }
-  for (const device of devices) {
-    const row = document.createElement("p");
-    row.textContent = device.name;
-    devicesList.append(row);
-  }
+  const addDevice = button(t("addDevice"), actions.addDevice);
+  addDevice.dataset.bluetooth = "true";
+  addDevice.disabled = !actions.canConnect;
+  root.querySelector(".device-toolbar").append(addDevice);
   for (const candidate of candidates) {
     const row = document.createElement("div");
     row.className = "bar";

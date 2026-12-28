@@ -52,6 +52,20 @@ python3 -m http.server 8443 --bind 192.168.1.20 --directory public \
 
 實驗旗標的可用性可能隨 Chrome 版本改變；若找不到設定或仍無查詢介面，請使用「手動選取」重連。開啟旗標後的測試應另記一輪，與預設設定的結果分開。相關介面及旗標說明見 [Web Bluetooth 實作狀態](https://github.com/whatwg/bluetooth/blob/main/implementation-status.md)。
 
+### Android Chrome 授權取回設定
+
+若 Android Chrome 的 A02 操作紀錄顯示「無查詢介面，請手動選取」，可進行以下實驗功能設定：
+
+1. 在手機 Chrome 網址列開啟 `chrome://flags/#enable-experimental-web-platform-features`，將 **Experimental Web Platform features** 設為 **Enabled**。
+2. 開啟 `chrome://flags/#enable-web-bluetooth-new-permissions-backend`，若此項存在，將它設為 **Enabled**。
+3. 按 **Relaunch** 重啟 Chrome，重新開啟手機可存取的 A02 HTTPS 網址，確認操作紀錄顯示「支援查詢授權裝置」。每輪使用相同瀏覽器設定檔、主機及連接埠。
+4. 手動選取同一支手燈。若顯示「ID 不同，保留原紀錄」，先記錄結果，再中斷連線、清除此型號的測試 ID，重新手動選取並確認「測試 ID 已保存」。
+5. 中斷連線後點「取回已授權手燈」，再關閉並重開相同網址確認取回與 ID 比對結果。離線重開與控制另依 [A02 測試步驟](tests/manual/A02.md) 驗證。
+
+若該 Chrome 版本找不到上述旗標，或重啟後仍無查詢介面，請使用「手動選取」重連，並將授權取回記為受阻。開啟旗標後另記一輪測試，保留原設定下的結果。
+
+使用者已確認 Android Chrome／QWER 的手動選取、藍光與熄燈、授權取回、重開 ID 相同、手動重連及離線重開與控制全部通過。該輪機型、Android／Chrome 版本、測試日期及實際旗標狀態仍待補，詳見 [實測紀錄](tests/manual/A02.md)。
+
 ## 測試
 
 ```sh

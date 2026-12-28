@@ -1,5 +1,5 @@
 // This worker controls only /a02/ and never caches Bluetooth data.
-const name = "fanlight-wand-a02-v2";
+const name = "fanlight-wand-a02-v5";
 const url = path => new URL(path, self.registration.scope).href;
 const assets = ["./index.html", "./probe.js", "./ble.js", "../styles/base.css",
   "../src/i18n/index.js", "../src/i18n/en.js", "../src/i18n/zh-Hant.js"].map(url);

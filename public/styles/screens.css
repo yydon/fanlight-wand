@@ -61,3 +61,10 @@ header { flex-wrap: wrap; }
 header strong { margin-right: auto; }
 header span, header .language { margin-left: 0; }
 @media (max-width: 540px) { header span { display: none; } }
+.device-card { padding: 1rem; border: 1px solid #494174; border-radius: 1rem; }
+.device-card h3, .device-card p { margin: 0 0 .7rem; }
+.device-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.device-actions button { flex: 1 1 auto; }
+section select { display: block; width: 100%; margin-top: .5rem; min-height: 44px; }
+input[type=color] { display: block; width: 5rem; height: 44px; margin: .5rem 0; }
+[hidden] { display: none !important; }

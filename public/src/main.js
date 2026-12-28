@@ -4,6 +4,10 @@ import { createSettings } from "./app/settings.js";
 import { createNavigation } from "./app/navigation.js";
 import { renderHome, renderOrder, renderZone } from "./ui/home.js";
 import { renderZoneEditor } from "./ui/zone-editor.js";
+import { renderDeviceList, renderDeviceEditor } from "./ui/device-list.js";
+import { createBluetoothAdapter } from "./bluetooth/adapter.js";
+import { createRegistry } from "./bluetooth/registry.js";
+import { createDevices } from "./app/devices.js";
 
 function showCheck(id, passed, label) {
   const result = document.getElementById(id);
@@ -30,19 +34,63 @@ function renderChecks() {
 
 const root = document.getElementById("app");
 const errorBox = document.getElementById("error");
-const repository = createSettingsRepository();
+const registry = createRegistry();
+const adapter = createBluetoothAdapter();
+const repository = createSettingsRepository({ profileName: id => registry.getProfile(id)?.name ?? id.toUpperCase() });
 const settings = createSettings(repository);
+const deviceManager = createDevices({ repository, adapter, registry });
 const navigation = createNavigation({ render: page => attempt(() => render(page)) });
 
 function attempt(action) {
   errorBox.textContent = "";
-  try {
-    action();
-  } catch (error) {
+  function failed(error) {
+    if (error.code === "cancelled") return;
     errorBox.textContent = error.message;
     errorBox.scrollIntoView({ block: "nearest" });
   }
+  try {
+    const result = action();
+    if (result?.then) return result.catch(failed);
+    return result;
+  } catch (error) {
+    failed(error);
+  }
 }
+
+function deviceAction(action) {
+  const page = navigation.current;
+  return attempt(async () => {
+    const result = await action();
+    if (result?.kind === "device") {
+      if (navigation.current !== page) { await result.discard(); return; }
+      openScreen({ type: "device" }, result);
+    } else if (navigation.current === page) render(page);
+  });
+}
+
+function refreshDeviceList() {
+  if (navigation.current?.screen.type !== "home") return;
+  renderDeviceList(root.querySelector(".saved-devices"), settings.load().devices, deviceManager, registry, {
+    reconnect: id => deviceAction(() => deviceManager.reconnect(id)),
+    manual: id => deviceAction(() => deviceManager.reconnect(id, true)),
+    correct: id => deviceAction(() => deviceManager.correct(id)),
+    rename: id => attempt(() => openScreen({ type: "deviceName" }, deviceManager.rename(id))),
+    disconnect: id => attempt(() => deviceManager.disconnect(id)),
+    forget: device => {
+      if (window.confirm(t("forgetPrompt", { name: device.name }))) {
+        attempt(async () => { await deviceManager.forget(device.deviceId); render(navigation.current); });
+      }
+    }
+  });
+  for (const control of root.querySelectorAll('[data-bluetooth="true"]')) {
+    control.disabled = !adapter.supported || deviceManager.busy;
+  }
+}
+deviceManager.subscribe(({ error }) => {
+  if (error) errorBox.textContent = error.message;
+  try { refreshDeviceList(); } catch (cause) { errorBox.textContent = cause.message; }
+});
+window.addEventListener("pagehide", () => { void deviceManager.disconnectAll(); });
 
 // The probe keeps one baseline per model. Only an explicit save imports it.
 function probeCandidates(devices) {
@@ -88,10 +136,13 @@ function render({ screen, draft }) {
   if (screen.type === "home") {
     renderHome(root, { devices, zones }, {
       remember,
+      addDevice: () => deviceAction(() => deviceManager.add()),
+      canConnect: adapter.supported && !deviceManager.busy,
       manage: () => attempt(() => openScreen({ type: "order" }, settings.editZoneList())),
       create: () => attempt(() => openScreen({ type: "new" }, settings.newZone())),
       select: id => openScreen({ type: "zone", id })
     }, probeCandidates(devices));
+    refreshDeviceList();
   } else if (screen.type === "order") {
     renderOrder(root, zones, draft, actions);
   } else if (screen.type === "zone") {
@@ -99,6 +150,17 @@ function render({ screen, draft }) {
     if (!zone) throw new Error(t("removed"));
     const edit = field => attempt(() => openScreen({ type: field }, settings.editZone(zone.id, field)));
     renderZone(root, zone, devices, { back, rename: () => edit("name"), members: () => edit("deviceIds") });
+  } else if (screen.type === "device" || screen.type === "deviceName") {
+    renderDeviceEditor(root, draft, { ...actions,
+      refresh: () => render(navigation.current),
+      test: hex => attempt(async () => {
+        const page = navigation.current;
+        const pending = draft.test(hex);
+        render(page);
+        try { await pending; }
+        finally { if (navigation.current === page) render(page); }
+      })
+    });
   } else {
     renderZoneEditor(root, screen.type, draft, devices, actions);
   }

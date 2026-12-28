@@ -23,7 +23,7 @@ async function run(browser) {
   await page.goto("https://wand.test/");
   await heading("我的快選區");
   assert.equal(await stored(), null);
-  await page.getByRole("link", { name: "連接第一支手燈 →" }).waitFor();
+  await page.getByRole("button", { name: "連接第一支手燈 →" }).waitFor();
   await page.evaluate(() => localStorage.setItem("fanlight-wand.a02.QWER", "test-device"));
   await page.reload();
   await click("儲存");

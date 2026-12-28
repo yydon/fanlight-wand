@@ -94,6 +94,28 @@ flowchart TD
 | Protocol 通訊協定 | 把燈光指令轉為封包，處理型號特有的初始化及資源清理 | 僅在既有實作無法表達新行為時增加模組 |
 | Transport 藍牙傳輸 | 裝置選取、授權查詢、連線、探索、讀寫、斷線事件及錯誤分類 | 由 adapter.js 封裝瀏覽器差異，供測試替換成模擬裝置 |
 
+### C01 傳輸介面
+
+`createBluetoothAdapter({ bluetooth, secureContext })` 位於 `public/src/bluetooth/adapter.js`，預設使用瀏覽器環境，也可注入 A03 模擬介面。模組不操作 DOM、不保存設定、不自動重試或開啟選擇器；後續由 C03、C04 串接連線與畫面，A02 保留獨立的實機測試流程。
+
+| 介面 | 結果與責任 |
+| --- | --- |
+| `supported` / `canQueryDevices` | 安全環境與選取介面是否可用／能否查詢授權裝置 |
+| `requestDevice(options)` | 直接傳入 registry 彙整的搜尋參數；須在使用者操作中呼叫，取消或未選取回傳 `null` |
+| `getDevices()` / `restore(deviceId)` | 查詢授權清單／依完整 ID 取回；查詢不可用、ID 未命中分別拋出 `lookupUnavailable`、`notAuthorized`，不改用名稱匹配或自動選取 |
+| `getAvailability()` | 回傳瀏覽器查詢結果，缺少介面時為 `null`；不能據此確定藍牙電源狀態 |
+| `connect(device)` | 建立 GATT 連線並回傳 server；尚未表示控制通道已就緒 |
+| `getPrimaryService(server, uuid)` / `getCharacteristic(service, uuid)` | 探索已授權的服務及特徵值，供 detector 比對多個候選 |
+| `discover(server, { service, characteristic, write })` | 探索指定通道並驗證 `write.mode`，不試送封包；連線的釋放由呼叫端負責 |
+| `read(characteristic)` / `write(characteristic, data, mode)` | 讀取 DataView／寫入 BufferSource；只執行一筆操作，排程由 writer 負責 |
+| `onDisconnected(device, listener)` / `disconnect(device)` | 訂閱斷線（回傳取消訂閱函式，listener 接收 device、event）／中斷連線，不發送熄燈 |
+
+寫入模式為 `auto`、`withResponse` 或 `withoutResponse`。`auto` 優先使用有回應寫入，再使用無回應寫入；兩者介面皆不可用時，才允許使用具寫入能力的舊 `writeValue()`。明確指定模式時不降級；寫入失敗也不改用另一模式重送。
+
+`BluetoothError` 提供 `code`、中英文 `message`、原始 `cause` 及 `retryable`。缺少服務回報 `unsupportedDevice`（不支援的手燈），缺少特徵值或指定寫入能力回報 `uncontrollable`（無法控制）。權限拒絕、授權取回受阻與上述錯誤不定時重試。暫時性的 NetworkError、UnknownError、OperationError 標記為可重試，但重試次數及時限由 connection 管理。
+
+瀏覽器沒有跨平台一致的「藍牙未開啟」錯誤碼。目前只將明確的 Bluetooth adapter unavailable／powered off 訊息分類為 `bluetoothOff`，提示「請開啟藍牙」；一般 NetworkError 保留為連線或讀寫錯誤。選取時無明確原因的 NotFoundError 視為未選取，不顯示錯誤。[getAvailability 的限制](https://developer.mozilla.org/en-US/docs/Web/API/Bluetooth/getAvailability)仍須在 A02 實機驗證中記錄。
+
 ### 型號設定範例
 
 以下為 QWER 的設計範例。80 毫秒沿用參考網站的更新週期作為初始值，實際最小間隔仍待實測。
@@ -114,6 +136,43 @@ flowchart TD
 - registry 啟動時拒絕重複 ID、未註冊的協定及無效的寫入參數。合併各型號的搜尋條件與需授權的服務，讓共用 UUID 的型號都能參與辨識。
 - detector 先檢查已記憶的 profileId 是否仍有效，再比對服務、可寫特徵值與裝置名稱。名稱用於候選排序，不能以註冊順序決定型號。無服務、無可寫特徵值及多候選分別處理。需要使用者確認時暫停自動重試與正常寫入，僅允許使用者主動測試所選候選。
 - 修正型號前取消舊寫入與延遲操作，測試期間使用獨立的暫時設定。取消則還原原設定，儲存成功才切換正式協定。型號修正沿用 deviceId，與替換實體手燈的單區操作分開。
+
+### C02 註冊表與內建協定
+
+`createRegistry({ profiles, protocols })` 預設註冊 QWER、NMIXX；傳入陣列會取代對應預設清單，供擴充型號與模擬測試使用。Protocol 註冊項目為 `{ id, create(context) }`，每次呼叫 factory 必須回傳獨立實例。
+
+| 介面 | 契約 |
+| --- | --- |
+| `getProfile(id)` | 回傳不可變的型號設定；未知 ID 回傳 `undefined`，不自動替換型號 |
+| `listProfiles()` | 回傳包含所有型號的新陣列，共用名稱、UUID 或協定仍保留各自的型號 ID |
+| `requestOptions()` | 合併並去重名稱前綴與服務搜尋條件，採 OR filters；所有型號服務均列入 optionalServices，包含僅依名稱搜尋者 |
+| `createProtocol(profileId, context)` | 建立該型號的獨立協定實例，檢查 encodeColor 與可選方法；不自動初始化或發送封包。context 原樣傳入 factory，供注入通道或測試依賴 |
+
+註冊時拒絕重複型號／協定 ID、未知協定、不完整 UUID、空搜尋條件及無效寫入設定，以 `RegistryError.code` 區分原因。型號 ID 使用小寫英數及分隔用的 `-`、`_`。寫入時間為整數毫秒，上限 2,147,483,647；minIntervalMs 可為零，repeatIntervalMs 為 null 或大於零且不小於最小間隔，writeTimeoutMs 若提供則須大於零。空註冊表可建立，但無法產生搜尋參數。
+
+內建 rgb8 與 nmixx 的 encodeColor 接受 domain/color.js 產生的 `[r, g, b]` 或三位元組 Uint8Array，非同步回傳新的 Uint8Array；encodeOff 編碼黑色，不再次套用亮度。NMIXX 沿用 A02 的 Web Crypto AES-CBC 封包處理，每個實例延後匯入並保存自己的金鑰，僅輸出裝置所需的前 16 位元組。內建協定不持有通道，無須 initialize 或 dispose。
+
+QWER 與 NMIXX 初始設定皆為 auto、80 毫秒、停用去重與定期重送。80 毫秒是初始排程值，尚非兩種硬體的已驗證最小間隔。封包測試涵蓋 A02 已有藍光與熄燈向量、RGB 欄位、亮度換算及傳輸整合；其他顏色的實體效果仍須實機驗證。A02 保留獨立協定實作作為比對基準，正式流程由後續 C03 串接。
+
+### C03 辨識與基本連線
+
+`createDetector({ adapter, registry })` 回傳非同步 `detect({ device, server, rememberedProfileId })`。先驗證記憶型號的服務、特徵值與寫入模式；仍有效時直接沿用。沒有記憶型號時，唯一候選自動採用；多候選或記憶型號已刪除／不相符時回傳 `confirmation`，即使替代候選只有一個也不靜默換型號。裝置名稱只用於候選排序，名稱不同不排除符合 GATT 的型號。
+
+辨識結果包含 `status`、`reason`、`selected`、`candidates` 與 `rejected`。原因為 remembered、unique、ambiguous 或 staleProfile；rejected 記錄各型號不相符的原因。共用服務與特徵值只探索一次；權限或暫時性探索錯誤會向上回報，避免將未完成的候選清單誤判為唯一候選。探索不建立協定或試送封包。完全沒有候選時，區分不支援的手燈與無法控制。
+
+`createConnection({ device, adapter, registry, rememberedProfileId, protocolContext })` 管理一支已選取或已取回的裝置。應用層須以 device.id 共用此實例，不對同一裝置建立多個擁有者。
+
+| 介面 | 契約 |
+| --- | --- |
+| `connect()` | 建立 GATT、辨識與初始化；同一實例進行中的呼叫共用同一 Promise，已連線／待確認時回傳目前狀態 |
+| `getState()` / `subscribe(listener)` | 讀取不可變快照／訂閱後續變化並取得取消訂閱函式；狀態為 disconnected、connecting、confirmation、connected 或 failed |
+| `confirmProfile(profileId)` | 由應用層在使用者明確確認後呼叫；只能啟用目前有效候選。初始化完成前不提供一般控制通道，不寫入儲存設定 |
+| `getSession()` | 僅 connected 狀態可取得 `{ deviceId, profile, protocol, channel }`；channel.read／write 綁定已驗證的特徵值與型號寫入模式 |
+| `disconnect()` | 立即使通道失效、移除事件監聽並中斷 GATT，回傳等待協定 dispose 完成的 Promise，不發送熄燈指令 |
+
+未確認型號前不建立或初始化協定。已確認型號的 initialize 成功後才發布 connected；初始化失敗時清理協定與連線。每次重連建立新協定實例，dispose 每個實例最多一次；初始化尚未結束時先使通道失效，待其結束再清理。取消與斷線使舊操作回報 `ConnectionError.code = cancelled`，應用層應安靜處理；遲到的連線成功立即中斷，舊通道完成結果不能更新新工作階段。
+
+取消尚未完成的 connect 後，在該 Promise 結束前再次 connect 仍共用原操作，須待其結束再明確重連，避免同一裝置重疊連線。協定清理失敗會向呼叫端回報，但不阻止後續手動連線。此階段不加入重試計時器或連線逾時，後續由 D04 管理。C04 負責候選測色、確認畫面與儲存；rememberedProfileId 為建構時的設定快照，儲存型號變更後應釋放舊實例並以新設定建立擁有者。
 
 ### 協定介面與寫入排程
 
