@@ -1,3 +1,5 @@
+import { renderReleaseNotes } from "./ui/release-notes.js";
+import release from "./release.js";
 import { showReleaseNotice, watchUpdates } from "./app/updates.js";
 import { prepareOffline } from "./app/offline.js";
 import { t, setupLanguage } from "./i18n/index.js";
@@ -254,6 +256,7 @@ function render({ screen, draft }) {
     });
     refreshDeviceList();
   }
+  document.getElementById("app-version").hidden = screen.type !== "home";
   document.getElementById("checks").hidden = screen.type !== "home";
   root.querySelector("h1").tabIndex = -1;
   root.querySelector("h1").focus({ preventScroll: true });
@@ -262,7 +265,11 @@ function render({ screen, draft }) {
 
 let depth = 0;
 history.replaceState({ depth }, "");
+for (const element of document.querySelectorAll("[data-release-info]")) {
+  element.textContent = `v${release.version} · ${release.date}`;
+}
 setupLanguage(() => {
+  renderReleaseNotes(document.getElementById("release-notes"), release.notes[document.documentElement.lang]);
   renderChecks();
   if (navigation.current) attempt(() => render(navigation.current));
 });

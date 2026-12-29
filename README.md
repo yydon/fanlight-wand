@@ -94,7 +94,17 @@
 
 ### 維護離線版本
 
-發布前請同步更新兩份語系檔的 `releaseNotes`，再產生離線資源清單。
+發布前只需在 [public/src/release.js](public/src/release.js) 維護以下發版資訊，再產生離線資源清單。
+
+| 欄位 | 用途 |
+| --- | --- |
+| `version` | 顯示版本號，格式為「主版號.次版號.修訂號」，例如 `1.0.1` |
+| `date` | 發布日期，格式為 `YYYY-MM-DD` |
+| `notes` | `zh-Hant` 與 `en` 兩份公告，可用 HTML 排版，純文字可用 `\n` 換行 |
+
+公告可用反引號撰寫多行 HTML。標題用 `h3`、`h4`，段落用 `p`，換行用 `br`。支援 `ul`、`ol`、`li`、`strong`、`em`、`mark`、`code`、`pre`、`blockquote` 等排版標籤。連結用 `<a href="https://example.com/">詳細說明</a>`，僅開啟 HTTP 或 HTTPS 網址。未支援的元素會連同內容略過，行內樣式和事件屬性會移除。
+
+首頁底部及更新公告共用版本號與日期。下方指令會檢查發版資訊，並以檔案內容計算離線快取識別碼。即使只改公告，也要重新產生清單。
 
 部署目錄仍為 public/。更新主程式 HTML、manifest、圖示、樣式、模組或 Service Worker 邏輯後，使用 Node.js 更新清單並將 public/sw.js 與資源一併提交。伺服器需原樣提供檔案，部署時若改寫內容會導致完整性檢查失敗。
 

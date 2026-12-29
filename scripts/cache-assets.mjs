@@ -3,6 +3,19 @@ import { createHash } from "node:crypto";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
+import release from "../public/src/release.js";
+
+if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(release.version)) {
+  throw new Error("release.version must use major.minor.patch");
+}
+const date = new Date(release.date);
+if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== release.date) {
+  throw new Error("release.date must be a valid YYYY-MM-DD date");
+}
+for (const lang of ["zh-Hant", "en"]) {
+  if (!release.notes?.[lang]?.trim()) throw new Error("Missing release notes for " + lang);
+}
+
 const root = new URL("../public/", import.meta.url);
 const files = ["index.html", "manifest.webmanifest"];
 for (const dir of ["icons", "src", "styles"]) {

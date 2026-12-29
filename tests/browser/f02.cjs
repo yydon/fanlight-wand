@@ -21,12 +21,17 @@ const server = createServer(async (req, res) => {
   }
   try {
     let data = await readFile(path.join(root, file));
-    if (upgraded.has(base) && ["index.html", "sw.js"].includes(file)) {
-      const html = (await readFile(path.join(root, "index.html"), "utf8")).replace("<body>", '<body data-release="two">');
-      const hash = createHash("sha256").update(html).digest("base64");
-      data = file === "index.html" ? html : data.toString()
+    if (upgraded.has(base) && ["src/release.js", "sw.js"].includes(file)) {
+      const notes = '<h3>New features</h3><ul><li><strong onclick="bad()">Offline</strong></li></ul>' +
+        '<a href="https://example.com/">Guide</a><a href="javascript:bad()">Invalid</a>' +
+        '<script>bad()</script><img src="missing" onerror="bad()">';
+      const release = "export default " + JSON.stringify({
+        version: "9.8.7", date: "2030-01-02", notes: { en: notes, "zh-Hant": "新功能" }
+      });
+      const hash = createHash("sha256").update(release).digest("base64");
+      data = file === "src/release.js" ? release : data.toString()
         .replace(/const version = "[^"]+";/, 'const version = "second-release";')
-        .replace(/"index.html": "sha256-[^"]+"/, '"index.html": "sha256-' + hash + '"');
+        .replace(/"src\/release.js": "sha256-[^"]+"/, '"src/release.js": "sha256-' + hash + '"');
     }
     res.writeHead(200, { "Content-Type": types[path.extname(file)], "Cache-Control": "no-store" });
     res.end(data);
@@ -66,6 +71,15 @@ async function updateTest(browser, reopen) {
   let page = await context.newPage();
   await page.goto(app);
   await page.waitForSelector('#offline[data-ok="true"]', { state: "attached" });
+  const { default: current } = await import("../../public/src/release.js");
+  const originalInfo = `v${current.version} · ${current.date}`;
+  assert.equal(await page.locator("#app-version").innerText(), originalInfo);
+  const chinese = await page.evaluate(html => {
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    return template.content.textContent;
+  }, current.notes["zh-Hant"]);
+  assert.equal(await page.locator("#release-notes").textContent(), chinese);
   const saved = await page.evaluate(async () => {
     await caches.open("fanlight-wand-a02-v5");
     await caches.open("fanlight-wand-app:https://other.test/:unrelated");
@@ -110,7 +124,7 @@ async function updateTest(browser, reopen) {
     page = await context.newPage();
     await page.goto(app);
     await page.locator("#update").waitFor();
-    assert.equal(await page.locator("body").getAttribute("data-release"), null);
+    assert.equal(await page.locator("#app-version").textContent(), originalInfo);
     assert.ok((await names()).includes(original));
   } else {
     await page.locator(".quiet").click();
@@ -130,21 +144,25 @@ async function updateTest(browser, reopen) {
   assert.equal(await page.locator("main").isVisible(), false);
   assert.equal(await page.locator("#app h1").count(), 0);
   assert.equal(await page.locator("#release-title").textContent(), "What’s new");
-  assert.ok(await page.locator("#release-notes").innerText());
+  const announcement = page.locator("#release-notes");
+  assert.equal(await announcement.locator("h3").innerText(), "New features");
+  assert.equal(await announcement.locator("ul li strong").innerText(), "Offline");
+  assert.equal(await announcement.locator("script, img, [onclick]").count(), 0);
+  assert.equal(await announcement.locator("a[href]").getAttribute("href"), "https://example.com/");
   if (reopen) {
     // Closing the page before dismissing the notice must not mark it as read.
     await page.reload();
     await page.locator("#announcement[open]").waitFor();
     assert.equal(await page.locator("main").isVisible(), false);
   }
-  assert.equal(await page.locator("body").getAttribute("data-release"), "two");
+  assert.equal(await page.locator("#announcement small").innerText(), "v9.8.7 · 2030-01-02");
   assert.equal(await page.evaluate(() => localStorage.getItem("fanlight-wand.settings")), saved);
   const remaining = await names();
   assert.ok(!remaining.includes(original));
   assert.ok(remaining.includes("fanlight-wand-a02-v5"));
   assert.ok(remaining.includes("fanlight-wand-app:https://other.test/:unrelated"));
   if (peer) {
-    assert.equal(await peer.locator("body").getAttribute("data-release"), null);
+    assert.equal(await peer.locator("#app-version").textContent(), originalInfo);
     assert.equal(await peer.locator(".preset-grid button").getAttribute("aria-pressed"), "true");
     await peer.locator(".all-off").click();
     await peer.waitForFunction(() => window.packets.at(-1)?.[3] === 0);
@@ -160,6 +178,7 @@ async function updateTest(browser, reopen) {
   await page.reload();
   await page.locator(".zone").waitFor();
   assert.equal(await page.locator("#announcement").isVisible(), false);
+  assert.equal(await page.locator("#app-version").innerText(), "v9.8.7 · 2030-01-02");
   assert.deepEqual(errors, []);
   console.log("T25 passed:", reopen ? "offline reopening after deferral" : "active control and unsaved drafts");
   await context.close();

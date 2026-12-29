@@ -186,7 +186,6 @@ export default {
   "later": "Later",
   "applyUpdate": "Update now",
   "releaseTitle": "What’s new",
-  "releaseNotes": "Find the new User guide on Home for tips on connecting your first light stick and setting up presets. Once the offline cache is ready, you can read the guide and common questions without internet access.",
   "continueApp": "Continue",
   "checkUpdate": "Check for updates",
   "noUpdate": "You’re up to date.",

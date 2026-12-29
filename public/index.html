@@ -16,7 +16,8 @@
   <noscript>請啟用 JavaScript 後重新載入。 Enable JavaScript and reload.</noscript>
   <dialog id="announcement" aria-labelledby="release-title" aria-describedby="release-notes">
     <h2 id="release-title" data-i18n="releaseTitle"></h2>
-    <p id="release-notes" data-i18n="releaseNotes"></p>
+    <small data-release-info></small>
+    <div id="release-notes"></div>
     <form method="dialog"><button class="primary" data-i18n="continueApp" autofocus></button></form>
   </dialog>
   <main hidden>
@@ -49,6 +50,7 @@
       <p id="status" role="status" data-i18n="loading">正在載入模組…</p>
       <a href="./a02/" data-i18n="probeLink">開啟手燈連線測試 →</a>
     </details>
+    <footer id="app-version"><small data-release-info></small></footer>
   </main>
 </body>
 </html>

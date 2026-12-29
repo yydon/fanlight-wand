@@ -186,7 +186,6 @@ export default {
   "later": "稍後",
   "applyUpdate": "立即更新",
   "releaseTitle": "更新公告",
-  "releaseNotes": "首頁新增「使用說明」，從連接第一支手燈到設定快速按鈕都有操作步驟。完成離線快取後，在沒有網路的場地也能查看常見問題。",
   "continueApp": "開始使用",
   "checkUpdate": "檢查更新",
   "noUpdate": "已是最新版本。",
