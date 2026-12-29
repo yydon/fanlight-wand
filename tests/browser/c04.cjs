@@ -91,6 +91,11 @@ async function run(browser) {
     await click("送出測試色");
     await page.getByText("測試色已送出，請目視確認手燈顏色。").waitFor();
     await checked().check();
+    await page.locator('input[type="color"]').fill("#00ff00");
+    assert.ok(await checked().isDisabled());
+    assert.ok(await button("儲存").isDisabled());
+    await click("送出測試色");
+    await checked().check();
     await click("儲存");
     await heading("我的快選區");
   }
@@ -118,7 +123,6 @@ async function run(browser) {
     await click("儲存");
     await heading("我的快選區");
   }
-  confirm();
   await left().getByRole("button", { name: "忘記手燈" }).click();
   await page.getByText(/以下快選區仍在使用：第一區、第二區/).waitFor();
   assert.equal((await stored()).devices.length, 2);
@@ -149,13 +153,62 @@ async function run(browser) {
   assert.equal(after.devices[0].profileId, "qwer-alt");
   assert.equal(after.devices[0].name, "左手 <script>");
   assert.deepEqual(after.zones, before.zones);
-  confirm();
   await page.getByRole("region", { name: "QWER 02", exact: true }).getByRole("button", { name: "忘記手燈" }).click();
+  await heading("忘記手燈");
+  assert.ok(await button("儲存").isDisabled());
+  await page.getByRole("checkbox").check();
+  assert.equal((await stored()).devices.length, 2);
+  await click("儲存");
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("fanlight-wand.settings")).devices.length === 1);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await page.screenshot({ path: path.join(require("node:os").tmpdir(), "fanlight-c04-mobile.png"), fullPage: true });
-  console.log("C04 browser checks passed");
+  // C05: a manual choice belongs only to the open group.
+  await page.locator(".zone").first().click();
+  await heading("第一區");
+  await pick("a");
+  await click("手動連線");
+  await page.getByText(/QWER Alt · 已連線/).waitFor();
+  const previous = await stored();
+  await pick("c");
+  await click("手動連線");
+  await heading("替換手燈");
+  await page.getByText(/第一區.*左手 <script>.*BLS-QWER/).waitFor();
+  assert.ok(await button("儲存").isDisabled());
+  confirm();
+  await click("取消");
+  await heading("第一區");
+  assert.deepEqual(await stored(), previous);
+  await pick("c");
+  await click("手動連線");
+  await heading("替換手燈");
+  await model().selectOption("qwer");
+  await page.locator("input[type=text]").fill("右手");
+  await click("送出測試色");
+  await checked().check();
+  assert.ok(await button("儲存").isDisabled());
+  await page.locator(".language").selectOption("en");
+  await page.getByRole("checkbox", { name: "Replace the light stick in this group only" }).check();
+  await page.evaluate(() => { window.bt.failSave = true; });
+  await click("Save");
+  await heading("Replace light stick");
+  assert.deepEqual(await stored(), previous);
+  await click("Save");
+  await heading("第一區");
+  await page.getByRole("region", { name: "右手" }).waitFor();
+  assert.deepEqual((await stored()).zones[0].deviceIds, ["c"]);
+  assert.deepEqual((await stored()).zones[1], previous.zones[1]);
+  await pick("a");
+  await click("Connect manually");
+  await heading("Replace light stick");
+  assert.ok(await page.locator("input[type=text]").isDisabled());
+  await page.getByRole("checkbox", { name: "Replace the light stick in this group only" }).check();
+  await click("Save");
+  await heading("第一區");
+  assert.deepEqual((await stored()).zones, previous.zones);
+  assert.equal((await stored()).devices.length, 2);
+  assert.deepEqual(errors, []);
+  console.log("C04 and C05 browser checks passed");
 }
 
 (async () => {

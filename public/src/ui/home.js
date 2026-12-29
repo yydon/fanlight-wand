@@ -63,12 +63,11 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
   }
 }
 
-export function renderZone(root, zone, devices, actions) {
-  root.innerHTML = `<h1></h1><section><h2>${t("members")}</h2><p></p></section>
+export function renderZone(root, zone, actions) {
+  root.innerHTML = `<h1></h1><section><h2>${t("members")}</h2><div class="zone-devices"></div></section>
     <section><h2>${t("presets")}</h2><p></p></section><div class="actions"></div>`;
   root.querySelector("h1").textContent = zone.name;
-  const [names, presets] = root.querySelectorAll("p");
-  names.textContent = devices.filter(d => zone.deviceIds.includes(d.deviceId)).map(d => d.name).join(t("separator"));
+  const presets = root.querySelector("p");
   presets.textContent = zone.presets.map(p => p.name || p.hex).join(t("separator")) || t("none");
   root.querySelector(".actions").append(button(t("rename"), actions.rename), button(t("editMembers"), actions.members));
   root.prepend(button(t("back"), actions.back, "quiet"));

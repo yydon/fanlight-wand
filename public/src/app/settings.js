@@ -76,6 +76,34 @@ export function createSettings(repository) {
       events.addEventListener("members", notify);
       return () => events.removeEventListener("members", notify);
     },
+    // Treat registration and membership replacement as one settings write.
+    prepareReplacement(zoneId, originalId, selectedId) {
+      function inspect(data) {
+        const zone = zoneById(data, zoneId);
+        const original = data.devices.find(d => d.deviceId === originalId);
+        if (!original || !zone.deviceIds.includes(originalId)) throw new Error(t("deviceChanged"));
+        if (zone.deviceIds.includes(selectedId)) throw new Error(t("alreadyMember"));
+        const selected = data.devices.find(d => d.deviceId === selectedId);
+        return { zone, original, selected };
+      }
+      const before = inspect(repository.load());
+      return {
+        originalId, zoneName: before.zone.name,
+        originalName: before.original.name,
+        save(next) {
+          return commit(data => {
+            const { zone, original, selected } = inspect(data);
+            if (next.deviceId !== selectedId || zone.name !== before.zone.name ||
+                original.name !== before.original.name || original.profileId !== before.original.profileId ||
+                selected?.name !== before.selected?.name || selected?.profileId !== before.selected?.profileId) {
+              throw new Error(t("deviceChanged"));
+            }
+            if (!selected) data.devices.push(next);
+            zone.deviceIds[zone.deviceIds.indexOf(originalId)] = selectedId;
+          });
+        }
+      };
+    },
     newZone(id = crypto.randomUUID()) {
       const zone = { id, name: "", deviceIds: [], presets: [] };
       return createDraft(zone, value => commit(settings => settings.zones.push(value)));

@@ -38,7 +38,7 @@ const registry = createRegistry();
 const adapter = createBluetoothAdapter();
 const repository = createSettingsRepository({ profileName: id => registry.getProfile(id)?.name ?? id.toUpperCase() });
 const settings = createSettings(repository);
-const deviceManager = createDevices({ repository, adapter, registry });
+const deviceManager = createDevices({ repository, adapter, registry, settings });
 const navigation = createNavigation({ render: page => attempt(() => render(page)) });
 
 function attempt(action) {
@@ -69,18 +69,25 @@ function deviceAction(action) {
 }
 
 function refreshDeviceList() {
-  if (navigation.current?.screen.type !== "home") return;
+  const screen = navigation.current?.screen;
+  if (screen?.type === "zone") {
+    const { devices, zones } = settings.load();
+    const zone = zones.find(item => item.id === screen.id);
+    if (!zone) return;
+    const members = zone.deviceIds.map(id => devices.find(device => device.deviceId === id));
+    renderDeviceList(root.querySelector(".zone-devices"), members, deviceManager, registry, {
+      manual: id => deviceAction(() => deviceManager.reconnect(id, true, zone.id))
+    });
+    return;
+  }
+  if (screen?.type !== "home") return;
   renderDeviceList(root.querySelector(".saved-devices"), settings.load().devices, deviceManager, registry, {
     reconnect: id => deviceAction(() => deviceManager.reconnect(id)),
     manual: id => deviceAction(() => deviceManager.reconnect(id, true)),
     correct: id => deviceAction(() => deviceManager.correct(id)),
     rename: id => attempt(() => openScreen({ type: "deviceName" }, deviceManager.rename(id))),
     disconnect: id => attempt(() => deviceManager.disconnect(id)),
-    forget: device => {
-      if (window.confirm(t("forgetPrompt", { name: device.name }))) {
-        attempt(async () => { await deviceManager.forget(device.deviceId); render(navigation.current); });
-      }
-    }
+    forget: device => attempt(() => openScreen({ type: "forget" }, deviceManager.prepareForget(device.deviceId)))
   });
   for (const control of root.querySelectorAll('[data-bluetooth="true"]')) {
     control.disabled = !adapter.supported || deviceManager.busy;
@@ -88,6 +95,10 @@ function refreshDeviceList() {
 }
 deviceManager.subscribe(({ error }) => {
   if (error) errorBox.textContent = error.message;
+  const page = navigation.current;
+  if (page?.screen.type === "device" && page.draft.disconnected && !page.draft.testing) {
+    attempt(() => render(page));
+  }
   try { refreshDeviceList(); } catch (cause) { errorBox.textContent = cause.message; }
 });
 window.addEventListener("pagehide", () => { void deviceManager.disconnectAll(); });
@@ -149,8 +160,9 @@ function render({ screen, draft }) {
     const zone = zones.find(z => z.id === screen.id);
     if (!zone) throw new Error(t("removed"));
     const edit = field => attempt(() => openScreen({ type: field }, settings.editZone(zone.id, field)));
-    renderZone(root, zone, devices, { back, rename: () => edit("name"), members: () => edit("deviceIds") });
-  } else if (screen.type === "device" || screen.type === "deviceName") {
+    renderZone(root, zone, { back, rename: () => edit("name"), members: () => edit("deviceIds") });
+    refreshDeviceList();
+  } else if (["device", "deviceName", "forget"].includes(screen.type)) {
     renderDeviceEditor(root, draft, { ...actions,
       refresh: () => render(navigation.current),
       test: hex => attempt(async () => {
