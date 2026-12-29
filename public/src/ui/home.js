@@ -48,6 +48,7 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
     list.insertBefore(connect, list.querySelector(".empty"));
   }
   const devicesList = root.querySelector(".list");
+  list.append(button(t("fromTemplate"), actions.templates));
   if (!devices.length && !candidates.length) {
     devicesList.innerHTML = `<p>${t("instructions")}</p>`;
   }

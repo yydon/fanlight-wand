@@ -3,6 +3,8 @@ import { button } from "./home.js";
 
 export function renderZoneEditor(root, field, draft, devices, actions) {
   const creating = field === "new";
+  if (creating && draft.availableDevices) devices = draft.availableDevices;
+  const invalidIds = creating ? (draft.invalidDeviceIds ?? []) : [];
   root.innerHTML = `<h1></h1><form>
     <section><label>${t("groupName")}<input type="text" placeholder="${t("example")}" required></label></section>
     <section><h2>${t("chooseMembers")}</h2><p>${t("chooseHint")}</p></section>
@@ -26,7 +28,7 @@ export function renderZoneEditor(root, field, draft, devices, actions) {
   }
   function update() {
     save.disabled = !draft.dirty || (field !== "deviceIds" && !input.value.trim()) ||
-      (field !== "name" && !members.length);
+      (field !== "name" && (!members.length || members.some(id => invalidIds.includes(id))));
   }
   if (field === "deviceIds") nameArea.remove();
   else {
@@ -60,6 +62,19 @@ export function renderZoneEditor(root, field, draft, devices, actions) {
         identify.setAttribute("aria-label", t("identify") + " " + device.name);
         memberArea.append(identify);
       }
+    }
+    for (const id of invalidIds) {
+      const row = document.createElement("div");
+      row.className = "invalid-member";
+      const message = document.createElement("p");
+      message.textContent = t("templateInvalidMember", { id });
+      row.append(message, button(t("removeInvalidMember"), () => {
+        const index = members.indexOf(id);
+        if (index >= 0) members.splice(index, 1);
+        row.remove();
+        update();
+      }));
+      memberArea.append(row);
     }
   }
   form.onsubmit = event => {

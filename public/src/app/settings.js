@@ -1,5 +1,6 @@
-import { t } from "../i18n/index.js";
-import { normalizePresets } from "../domain/rules.js";
+import { t, getLanguage } from "../i18n/index.js";
+import { availableZoneName, normalizePresets } from "../domain/rules.js";
+import { catalog } from "../templates/catalog.js";
 
 const zoneFields = ["name", "deviceIds", "presets"];
 
@@ -25,20 +26,27 @@ function memberChanges(before, after) {
 }
 
 // Forms edit plain settings data. A failed commit leaves the same draft open.
-function createDraft(initial, commit) {
+function createDraft(initial, commit, initiallyDirty = false) {
   const baseline = JSON.stringify(initial);
-  let closed = false;
+  let closed = false, error = null;
   function checkOpen() {
     if (closed) throw new Error(t("closed"));
   }
   return {
     value: structuredClone(initial),
-    get dirty() { return !closed && JSON.stringify(this.value) !== baseline; },
+    get dirty() { return !closed && (initiallyDirty || JSON.stringify(this.value) !== baseline); },
+    get error() { return error; },
     save() {
       checkOpen();
-      const result = commit(this.value);
-      closed = true;
-      return result;
+      try {
+        const result = commit(this.value);
+        error = null;
+        closed = true;
+        return result;
+      } catch (cause) {
+        error = cause;
+        throw cause;
+      }
     },
     discard() { closed = true; },
     editField(field) {
@@ -54,7 +62,7 @@ function createDraft(initial, commit) {
   };
 }
 
-export function createSettings(repository) {
+export function createSettings(repository, { templates = catalog } = {}) {
   const events = new EventTarget();
 
   function commit(apply) {
@@ -67,6 +75,13 @@ export function createSettings(repository) {
       events.dispatchEvent(new CustomEvent("members", { detail: { changes, saved } }));
     }
     return saved;
+  }
+
+  function newZoneDraft(zone, initiallyDirty = false) {
+    return createDraft(zone, value => commit(settings => {
+      if (!value.deviceIds.length) throw new Error(t("atLeastOne"));
+      settings.zones.push(value);
+    }), initiallyDirty);
   }
 
   return {
@@ -119,10 +134,33 @@ export function createSettings(repository) {
     },
     newZone(id = crypto.randomUUID()) {
       const zone = { id, name: "", deviceIds: [], presets: [] };
-      return createDraft(zone, value => commit(settings => {
-        if (!value.deviceIds.length) throw new Error(t("atLeastOne"));
-        settings.zones.push(value);
-      }));
+      return newZoneDraft(zone);
+    },
+    newZoneFromTemplate(templateId, language = getLanguage()) {
+      const template = templates.find(item => item.id === templateId);
+      if (!template) throw new Error(t("templateNotFound"));
+      if (!["zh-Hant", "en"].includes(language)) throw new TypeError("Invalid template language");
+      const saved = repository.load();
+      if (!saved.devices.length) throw new Error(t("noDevices"));
+      const draft = newZoneDraft({
+        id: crypto.randomUUID(),
+        name: availableZoneName(template.name[language], saved.zones),
+        deviceIds: [],
+        presets: template.presets.map(preset => ({
+          id: crypto.randomUUID(), name: preset.name[language],
+          hex: preset.hex, brightness: preset.brightness
+        }))
+      }, true);
+      // These live views refresh choices after validation failures without
+      // silently rewriting the user's selections or other draft fields.
+      Object.defineProperties(draft, {
+        availableDevices: { get: () => repository.load().devices },
+        invalidDeviceIds: { get: () => {
+          const ids = new Set(repository.load().devices.map(device => device.deviceId));
+          return draft.value.deviceIds.filter(id => !ids.has(id));
+        } }
+      });
+      return draft;
     },
     editZone(id, field) {
       if (!zoneFields.includes(field)) throw new Error(t("badField"));

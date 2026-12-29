@@ -182,6 +182,10 @@ input[type=text], select { min-width: 0; max-width: 100%; }
 .home-title { flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .home-title h1 { margin-right: auto; }
 .help-link { color: #cdc1ff; background: transparent; padding-inline: .5rem; }
+.template-presets { padding-left: 1.5rem; }
+.template-presets li { padding: .65rem 0; overflow-wrap: anywhere; }
+.template-swatch { display: inline-block; width: 1.5rem; height: 1.5rem; border: 1px solid #888; border-radius: .4rem; vertical-align: middle; margin-right: .6rem; }
+.invalid-member { overflow-wrap: anywhere; }
 .guide { padding-left: 1.75rem; }
 .guide li { padding-left: .4rem; margin-top: 1.25rem; }
 .guide li::marker { color: #82efda; font-weight: 700; }

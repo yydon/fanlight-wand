@@ -20,6 +20,20 @@ function nameKey(name) {
   return name.replace(/[A-Z]/g, letter => letter.toLowerCase());
 }
 
+export function availableZoneName(name, zones) {
+  const base = cleanName(name, t("group"), 30);
+  if (!base) throw new Error(t("required"));
+  const used = new Set(zones.map(zone => nameKey(zone.name.trim())));
+  if (!used.has(nameKey(base))) return base;
+  const characters = segmenter
+    ? Array.from(segmenter.segment(base), item => item.segment) : Array.from(base);
+  for (let index = 2; ; index++) {
+    const suffix = ` (${index})`;
+    const candidate = characters.slice(0, 30 - suffix.length).join("") + suffix;
+    if (!used.has(nameKey(candidate))) return candidate;
+  }
+}
+
 function requireId(value, label) {
   if (typeof value !== "string" || !value.trim()) throw new TypeError(t("invalidId", { label }));
 }

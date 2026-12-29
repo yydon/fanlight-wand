@@ -8,6 +8,7 @@ import { createSettingsRepository } from "./storage/repository.js";
 import { createSettings } from "./app/settings.js";
 import { createNavigation } from "./app/navigation.js";
 import { renderHelp, renderHome, renderOrder } from "./ui/home.js";
+import { renderTemplatePicker } from "./ui/template-picker.js";
 import { renderZoneEditor } from "./ui/zone-editor.js";
 import { renderDeviceList, renderDeviceEditor } from "./ui/device-list.js";
 import { createBluetoothAdapter } from "./bluetooth/adapter.js";
@@ -201,7 +202,20 @@ function editPresets(draft, ids) {
 
 function save() {
   attempt(() => {
-    navigation.save();
+    const page = navigation.current;
+    const fromTemplate = page.screen.type === "new" && page.screen.templateId;
+    try {
+      navigation.save({ toRoot: !!fromTemplate });
+    } catch (error) {
+      if (fromTemplate) render(page);
+      throw error;
+    }
+    if (fromTemplate) {
+      const distance = depth;
+      depth = 0;
+      history.go(-distance);
+      return;
+    }
     // The draft has already been popped by save().
     depth--;
     history.back();
@@ -223,9 +237,26 @@ function render({ screen, draft }) {
       disconnectAll: () => attempt(() => deviceManager.disconnectAll()),
       manage: () => attempt(() => openScreen({ type: "order" }, settings.editZoneList())),
       create: () => attempt(() => openScreen({ type: "new" }, settings.newZone())),
+      templates: () => openScreen({ type: "templates" }),
       select: id => openScreen({ type: "zone", id })
     }, probeCandidates(devices));
     refreshDeviceList();
+  } else if (screen.type === "templates" || screen.type === "template") {
+    renderTemplatePicker(root, screen.id, {
+      back, hasDevices: devices.length > 0,
+      select: id => openScreen({ type: "template", id }),
+      use: id => attempt(() => {
+        if (navigation.current.screen !== screen) return;
+        try {
+          const draft = settings.newZoneFromTemplate(id);
+          openScreen({ type: "new", templateId: id }, draft);
+        } catch (error) {
+          render(navigation.current);
+          throw error;
+        }
+      }),
+      home: () => history.go(-depth)
+    });
   } else if (screen.type === "help") {
     renderHelp(root, back);
   } else if (screen.type === "order") {

@@ -8,6 +8,8 @@ const locales = new Map([
 const preference = "fanlight-wand.language";
 let language = "zh-Hant";
 
+export const getLanguage = () => language;
+
 export function t(key, values = {}) {
   const message = locales.get(language).messages[key] ?? chinese[key];
   if (typeof message !== "string") throw new Error("Missing translation: " + key);

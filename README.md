@@ -190,6 +190,7 @@ node --test tests/unit/*.test.mjs tests/integration/*.test.mjs
 npm install --prefix /tmp/wand-b04 playwright
 /tmp/wand-b04/node_modules/.bin/playwright install chromium
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/b04.cjs
+NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/g03.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/c04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/e03.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/f02.cjs

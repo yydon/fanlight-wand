@@ -31,9 +31,10 @@ export function createNavigation({
       stack.push({ screen, draft });
       render(current());
     },
-    save() {
+    save({ toRoot = false } = {}) {
       const result = current().draft.save();
       stack.pop();
+      if (toRoot) stack.splice(1);
       render(current());
       return result;
     },

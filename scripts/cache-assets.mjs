@@ -4,6 +4,8 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 
 import release from "../public/src/release.js";
+// Invalid built-in templates must prevent generating or checking release assets.
+import "../public/src/templates/catalog.js";
 
 if (!/^(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}$/.test(release.version)) {
   throw new Error("release.version must use major.minor.patch");
