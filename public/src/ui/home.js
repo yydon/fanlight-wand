@@ -70,6 +70,13 @@ export function renderHelp(root, back) {
   const topics = ["helpConnect", "helpForget", "helpOffline"];
   root.innerHTML = `
     <h1>${t("help")}</h1>
+    <section>
+      <h2>${t("helpSupportedModels")}</h2>
+      <ul>
+        <li>QWER</li>
+        <li>NMIXX</li>
+      </ul>
+    </section>
     <ol class="guide">${steps.map(key => `
       <li><h2>${t(key)}</h2><p>${t(key + "Guide")}</p></li>`).join("")}
     </ol>

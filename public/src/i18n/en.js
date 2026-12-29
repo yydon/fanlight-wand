@@ -20,6 +20,7 @@ export default {
   "changed": "The test record changed. Reload the home page.",
   "removed": "This group was removed. Return home.",
   "help": "User guide",
+  "helpSupportedModels": "Supported light sticks",
   "addDeviceGuide": "Turn on Bluetooth and put the light stick in pairing mode. On Home, tap “Add light stick”, select the device, check its model and name, then save. Use “Identify” to flash one connected stick if several share a name.",
   "newGroupGuide": "Tap “New group”, enter a name, select at least one stick and save. A stick can belong to several groups, each with its own presets.",
   "editPresetsGuide": "Open a group, tap “Edit presets” and add a preset. Choose a color with the picker or a six-digit hex code, adjust brightness and save. Connected sticks preview your changes live.",
