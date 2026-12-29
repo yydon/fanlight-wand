@@ -2,11 +2,13 @@ import { t, setupLanguage } from "./i18n/index.js";
 import { createSettingsRepository } from "./storage/repository.js";
 import { createSettings } from "./app/settings.js";
 import { createNavigation } from "./app/navigation.js";
-import { renderHome, renderOrder, renderZone } from "./ui/home.js";
+import { renderHome, renderOrder } from "./ui/home.js";
 import { renderZoneEditor } from "./ui/zone-editor.js";
 import { renderDeviceList, renderDeviceEditor } from "./ui/device-list.js";
 import { createBluetoothAdapter } from "./bluetooth/adapter.js";
 import { createRegistry } from "./bluetooth/registry.js";
+import { createSession } from "./app/session.js";
+import { renderControl } from "./ui/control.js";
 import { createDevices } from "./app/devices.js";
 
 function showCheck(id, passed, label) {
@@ -68,22 +70,38 @@ function deviceAction(action) {
   });
 }
 
+let session = null;
+const identify = id => attempt(() => deviceManager.light(id)?.identify());
+
 function refreshDeviceList() {
   const screen = navigation.current?.screen;
+  for (const button of root.querySelectorAll("[data-identify]")) {
+    const state = deviceManager.state(button.dataset.identify);
+    button.disabled = deviceManager.busy || state.status !== "connected";
+    button.textContent = t("identify") + " · " + t("deviceState_" + state.status);
+  }
   if (screen?.type === "zone") {
+    if (!root.querySelector(".zone-devices")) return;
     const { devices, zones } = settings.load();
     const zone = zones.find(item => item.id === screen.id);
     if (!zone) return;
     const add = root.querySelector('[data-bluetooth="true"]');
     if (add) add.disabled = !adapter.supported || deviceManager.busy;
+    const connected = zone.deviceIds.filter(id => deviceManager.state(id).status === "connected");
+    root.querySelector(".connection-count").textContent = t("connectionCount", {
+      count: connected.length, total: zone.deviceIds.length
+    });
     const members = zone.deviceIds.map(id => devices.find(device => device.deviceId === id));
     renderDeviceList(root.querySelector(".zone-devices"), members, deviceManager, registry, {
+      identify,
+      retry: id => deviceManager.retry(id),
       manual: id => deviceAction(() => deviceManager.reconnect(id, true, zone.id))
     });
     return;
   }
-  if (screen?.type !== "home") return;
+  if (screen?.type !== "home" || !root.querySelector(".saved-devices")) return;
   renderDeviceList(root.querySelector(".saved-devices"), settings.load().devices, deviceManager, registry, {
+    identify,
     reconnect: id => deviceAction(() => deviceManager.reconnect(id)),
     manual: id => deviceAction(() => deviceManager.reconnect(id, true)),
     correct: id => deviceAction(() => deviceManager.correct(id)),
@@ -103,7 +121,14 @@ deviceManager.subscribe(({ error }) => {
   }
   try { refreshDeviceList(); } catch (cause) { errorBox.textContent = cause.message; }
 });
-window.addEventListener("pagehide", () => { void deviceManager.disconnectAll(); });
+window.addEventListener("pagehide", () => {
+  if (session) session.leave();
+  else void deviceManager.disconnectAll();
+  session = null;
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted && navigation.current) attempt(() => render(navigation.current));
+});
 
 // The probe keeps one baseline per model. Only an explicit save imports it.
 function probeCandidates(devices) {
@@ -145,8 +170,10 @@ function save() {
 function render({ screen, draft }) {
   const { devices, zones } = settings.load();
   const back = () => history.back();
-  const actions = { back, save };
+  const actions = { back, save, identify };
   if (screen.type === "home") {
+    session?.leave();
+    session = null;
     renderHome(root, { devices, zones }, {
       remember,
       addDevice: () => deviceAction(() => deviceManager.add()),
@@ -162,7 +189,9 @@ function render({ screen, draft }) {
     const zone = zones.find(z => z.id === screen.id);
     if (!zone) throw new Error(t("removed"));
     const edit = field => attempt(() => openScreen({ type: field }, settings.editZone(zone.id, field)));
-    renderZone(root, zone, {
+    if (session) session.update(zone);
+    else session = createSession({ devices: deviceManager, settings, zone });
+    renderControl(root, zone, session, {
       hasDevices: devices.length > 0,
       addDevice: () => deviceAction(() => deviceManager.add()),
       back, rename: () => edit("name"), members: () => edit("deviceIds") });
@@ -180,6 +209,7 @@ function render({ screen, draft }) {
     });
   } else {
     renderZoneEditor(root, screen.type, draft, devices, actions);
+    refreshDeviceList();
   }
   document.getElementById("checks").hidden = screen.type !== "home";
   root.querySelector("h1").tabIndex = -1;

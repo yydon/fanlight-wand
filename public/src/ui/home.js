@@ -63,29 +63,6 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
   }
 }
 
-export function renderZone(root, zone, actions) {
-  root.innerHTML = `<h1></h1><section><h2>${t("members")}</h2><div class="zone-devices"></div></section>
-    <section><h2>${t("presets")}</h2><p></p></section><div class="actions"></div>`;
-  root.querySelector("h1").textContent = zone.name;
-  const presets = root.querySelector("p");
-  presets.textContent = zone.presets.map(p => p.name || p.hex).join(t("separator")) || t("none");
-  const controls = root.querySelector(".actions");
-  controls.append(button(t("rename"), actions.rename));
-  if (!zone.deviceIds.length) {
-    const hint = document.createElement("p");
-    hint.textContent = t(actions.hasDevices ? "selectForGroup" : "addForGroup");
-    const section = root.querySelector("section");
-    section.append(hint);
-    if (!actions.hasDevices) {
-      const add = button(t("addDevice"), actions.addDevice, "primary");
-      add.dataset.bluetooth = "true";
-      section.append(add);
-    }
-  }
-  if (actions.hasDevices) controls.append(button(t("editMembers"), actions.members));
-  root.prepend(button(t("back"), actions.back, "quiet"));
-}
-
 export function renderOrder(root, zones, draft, actions) {
   root.innerHTML = `<h1>${t("order")}</h1><p>${t("orderHint")}</p>
     <div class="list"></div><div class="actions"></div>`;

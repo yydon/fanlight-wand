@@ -1,15 +1,41 @@
+import { createReconnect } from "../bluetooth/reconnect.js";
+import { BluetoothError } from "../bluetooth/adapter.js";
+import { createController } from "../lighting/controller.js";
 import { createSettings } from "./settings.js";
 import { t } from "../i18n/index.js";
-import { toRgb } from "../domain/color.js";
+import { normalizeHex } from "../domain/color.js";
 import { createConnection, ConnectionError } from "../bluetooth/connection.js";
 
 // Owns committed connections by device ID. An editor's connection stays private
 // until storage succeeds, even after an explicit candidate test has enabled it.
-export function createDevices({ repository, adapter, registry, settings = createSettings(repository) }) {
+export function createDevices({ repository, adapter, registry, settings = createSettings(repository), clock }) {
   const entries = new Map(), events = new EventTarget();
   let busy = false, editor = null;
   let lifecycle = 0, pendingOperation = null;
   const preparing = new Set();
+  const monitored = new Map(), draining = new Map();
+  const retiring = new WeakSet();
+  const retries = createReconnect({ connect: connectMember, adopt, emit: () => emit(), clock });
+  const lights = new WeakMap();
+  function controller(connection) {
+    const session = connection.getSession();
+    if (!lights.has(session)) {
+      const light = createController(connection, { clock });
+      lights.set(session, light);
+      light.subscribe(({ deviceId, status }) => {
+        const member = monitored.get(deviceId);
+        // Candidate tests and recovery writes have their own completion paths.
+        if (!member || entries.get(deviceId)?.connection !== connection) return;
+        if (status === "written") member.failures = 0;
+        else if (++member.failures === 3) {
+          member.recovering = true;
+          void retire(connection);
+          restoreMember(deviceId);
+        }
+      });
+    }
+    return lights.get(session);
+  }
   const checkLifecycle = token => { if (token !== lifecycle) throw new ConnectionError("cancelled"); };
   const emit = error => events.dispatchEvent(new CustomEvent("change", { detail: { error } }));
   const find = (data, id) => {
@@ -23,14 +49,67 @@ export function createDevices({ repository, adapter, registry, settings = create
   function make(device, profileId, forceConfirmation = false) {
     return createConnection({ device, adapter, registry, rememberedProfileId: profileId, forceConfirmation });
   }
+  function restoreMember(id, device) {
+    const member = monitored.get(id);
+    if (!member) return;
+    const verify = member.recovering
+      ? connection => member.restore(controller(connection))
+      : null;
+    retries.start(id, device, verify);
+  }
+
   function adopt(device, connection) {
+    const member = monitored.get(device.id);
+    if (member?.recovering) {
+      member.failures = 0;
+      member.recovering = false;
+    }
+    retries.cancel(device.id);
     entries.get(device.id)?.unsubscribe();
-    const entry = { device, connection, unsubscribe: connection.subscribe(() => emit()) };
+    const unsubscribe = connection.subscribe(state => {
+      if (state.status === "disconnected" && monitored.has(device.id) && !retiring.has(connection)) {
+        restoreMember(device.id);
+      } else emit();
+    });
+    const entry = { device, connection, unsubscribe };
     entries.set(device.id, entry);
   }
   async function retire(connection) {
+    if (connection) retiring.add(connection);
     try { await connection?.disconnect(); } catch (error) { emit(error); }
   }
+  // A timed-out GATT connect can still resolve and disconnect the device.
+  // Serialize physical owners while allowing the logical deadline to expire.
+  async function connectMember(id, signal, selected) {
+    const record = find(repository.load(), id);
+    const device = selected ?? await adapter.restore(id);
+    if (draining.has(id)) await draining.get(id);
+    signal.throwIfAborted();
+    const connection = make(device, record.profileId);
+    signal.addEventListener("abort", () => { void retire(connection); }, { once: true });
+    const pending = connection.connect();
+    const barrier = pending.catch(() => {});
+    draining.set(id, barrier);
+    try {
+      const state = await pending;
+      signal.throwIfAborted();
+      if (state.status !== "connected") throw new Error(t("correctBeforeReplace"));
+      return { device, connection };
+    } catch (error) {
+      if (error.code === "cancelled" && !signal.aborted) {
+        throw new BluetoothError("connection", error, true);
+      }
+      throw error;
+    } finally {
+      if (draining.get(id) === barrier) draining.delete(id);
+    }
+  }
+
+  function cancelRestore(id) {
+    monitored.delete(id);
+    retries.cancel(id);
+  }
+
   async function operation(action) {
     available();
     busy = true;
@@ -47,6 +126,7 @@ export function createDevices({ repository, adapter, registry, settings = create
   function commitForget(id, baseline) {
     available();
     const saved = settings.forgetDevice(id, baseline);
+    cancelRestore(id);
     const entry = entries.get(id);
     entry?.unsubscribe();
     entries.delete(id);
@@ -56,6 +136,11 @@ export function createDevices({ repository, adapter, registry, settings = create
 
   async function prepare(device, correction = false, token = lifecycle, replacement = null) {
     checkLifecycle(token);
+    retries.cancel(device.id);
+    if (draining.has(device.id)) {
+      await draining.get(device.id);
+      checkLifecycle(token);
+    }
     const record = repository.load().devices.find(item => item.deviceId === device.id);
     if (correction && !record) throw new Error(t("deviceRemoved"));
     const previous = entries.get(device.id);
@@ -149,7 +234,7 @@ export function createDevices({ repository, adapter, registry, settings = create
       test(hex) {
         check();
         if (testing) return working;
-        const rgb = toRgb(hex);
+        hex = normalizeHex(hex);
         draft.testHex = hex;
         const profileId = value.profileId;
         if (!candidates.some(profile => profile.id === profileId)) throw new Error(t("bleInvalidCandidate"));
@@ -175,10 +260,9 @@ export function createDevices({ repository, adapter, registry, settings = create
             }
             check();
             const session = connection.getSession();
-            const packet = await session.protocol.encodeColor(rgb);
+            const result = await controller(connection).test(hex);
             check();
-            await session.channel.write(packet);
-            check();
+            if (result.status !== "written") throw result.error ?? new ConnectionError("notReady");
             if (connection.getSession() !== session) throw new ConnectionError("notReady");
             tested = profileId;
           } catch (error) {
@@ -211,7 +295,10 @@ export function createDevices({ repository, adapter, registry, settings = create
         unwatch();
         editor = null;
         if (!reuse) adopt(device, connection);
-        if (replacement) void retire(entries.get(replacement.originalId)?.connection);
+        if (replacement) {
+          cancelRestore(replacement.originalId);
+          void retire(entries.get(replacement.originalId)?.connection);
+        }
         emit();
         return saved;
       },
@@ -251,7 +338,29 @@ export function createDevices({ repository, adapter, registry, settings = create
       events.addEventListener("change", handler);
       return () => events.removeEventListener("change", handler);
     },
-    state(id) { return entries.get(id)?.connection.getState() ?? { status: "disconnected" }; },
+    light(id) {
+      const connection = entries.get(id)?.connection;
+      return connection?.getState().status === "connected" ? controller(connection) : null;
+    },
+    state(id) {
+      return retries.state(id) ?? entries.get(id)?.connection.getState() ?? { status: "disconnected" };
+    },
+    monitor(id, restore) {
+      monitored.set(id, { restore, failures: 0, recovering: false });
+      if (entries.get(id)?.connection.getState().status !== "connected") restoreMember(id);
+    },
+    retry(id) {
+      if (monitored.has(id) && retries.state(id)?.status === "failed") restoreMember(id);
+    },
+    retain(ids) {
+      for (const id of new Set([...entries.keys(), ...monitored.keys()])) {
+        if (!ids.has(id)) {
+          cancelRestore(id);
+          const connection = entries.get(id)?.connection;
+          if (connection && connection.getState().status !== "disconnected") void retire(connection);
+        }
+      }
+    },
     add() {
       return operation(async token => {
         // No await before requestDevice, to retain the click's user activation.
@@ -270,6 +379,10 @@ export function createDevices({ repository, adapter, registry, settings = create
           if (!manual || zoneId === null) throw new Error(t("selectSameDevice"));
           const replacement = settings.prepareReplacement(zoneId, id, device.id);
           return prepare(device, false, token, replacement);
+        }
+        if (monitored.has(id) && entries.get(id)?.connection.getState().status !== "connected") {
+          restoreMember(id, device);
+          return;
         }
         return prepare(device, false, token);
       });
@@ -322,9 +435,11 @@ export function createDevices({ repository, adapter, registry, settings = create
     async forget(id) {
       await commitForget(id).cleanup;
     },
-    async disconnect(id) { await retire(entries.get(id)?.connection); emit(); },
+    async disconnect(id) { cancelRestore(id); await retire(entries.get(id)?.connection); emit(); },
     async disconnectAll() {
       lifecycle++;
+      monitored.clear();
+      retries.clear();
       const closing = [editor?.discard(), ...[...preparing].map(retire),
         ...[...entries.values()].map(entry => retire(entry.connection))];
       await Promise.all([...closing, pendingOperation?.catch(() => {})]);

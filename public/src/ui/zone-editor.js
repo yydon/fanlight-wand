@@ -45,6 +45,12 @@ export function renderZoneEditor(root, field, draft, devices, actions) {
       };
       label.append(check, device.name);
       memberArea.append(label);
+      if (!creating) {
+        const identify = button(t("identify"), () => actions.identify(device.deviceId));
+        identify.dataset.identify = device.deviceId;
+        identify.setAttribute("aria-label", t("identify") + " " + device.name);
+        memberArea.append(identify);
+      }
     }
   }
   form.onsubmit = event => {

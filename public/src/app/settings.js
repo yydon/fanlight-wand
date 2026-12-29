@@ -64,7 +64,7 @@ export function createSettings(repository) {
     const saved = repository.save(candidate);
     const changes = memberChanges(previous, saved);
     if (changes.length) {
-      events.dispatchEvent(new CustomEvent("members", { detail: changes }));
+      events.dispatchEvent(new CustomEvent("members", { detail: { changes, saved } }));
     }
     return saved;
   }
@@ -72,7 +72,7 @@ export function createSettings(repository) {
   return {
     load: () => repository.load(),
     onMembersChanged(listener) {
-      const notify = event => listener(event.detail);
+      const notify = event => listener(event.detail.changes, event.detail.saved);
       events.addEventListener("members", notify);
       return () => events.removeEventListener("members", notify);
     },

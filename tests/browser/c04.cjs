@@ -24,13 +24,21 @@ async function run(browser) {
     const service = "8ec91001-f315-4f60-9fb8-838830daea50";
     const characteristic = "8ec91002-f315-4f60-9fb8-838830daea50";
     const devices = new Map(), authorized = new Set();
-    window.bt = { choices: [], writes: [], failSave: false };
+    window.bt = { choices: [], writes: [], failSave: false, failures: 0,
+      drop: id => devices.get(id).gatt.disconnect() };
     class Device extends EventTarget {
       constructor(id) {
         super(); this.id = id; this.name = "BLS-QWER";
         this.gatt = {
           connected: false,
-          connect: async () => { this.gatt.connected = true; return this.gatt; },
+          connect: async () => {
+            if (window.bt.failures > 0) {
+              window.bt.failures--;
+              throw new DOMException("Out of range", "NetworkError");
+            }
+            this.gatt.connected = true;
+            return this.gatt;
+          },
           disconnect: () => {
             if (!this.gatt.connected) return;
             this.gatt.connected = false;
@@ -42,6 +50,10 @@ async function run(browser) {
               if (uuid !== characteristic) throw new DOMException("Missing channel", "NotFoundError");
               return { properties: { write: true }, writeValueWithResponse: async bytes => {
                 if (!this.gatt.connected) throw new DOMException("Disconnected", "NetworkError");
+                if (window.bt.writeFailures > 0) {
+                  window.bt.writeFailures--;
+                  throw new DOMException("Write failed", "NetworkError");
+                }
                 window.bt.writes.push({ id: this.id, bytes: [...bytes] });
               } };
             } };
@@ -105,6 +117,15 @@ async function run(browser) {
   await heading("我的快選區");
   assert.equal((await stored()).devices.length, 2);
   const first = () => page.getByRole("region", { name: "QWER 01", exact: true });
+  // T01: identical Bluetooth names must not cause a broadcast.
+  await page.evaluate(() => { window.bt.writes.length = 0; });
+  await first().getByRole("button", { name: "辨識" }).click();
+  await page.waitForFunction(() => window.bt.writes.length >= 7);
+  const flashes = await page.evaluate(() => window.bt.writes.map(w => [w.id, ...w.bytes.slice(3, 6)]));
+  assert.deepEqual(flashes, [
+    ["a", 128, 128, 128], ["a", 0, 0, 0], ["a", 128, 128, 128],
+    ["a", 0, 0, 0], ["a", 128, 128, 128], ["a", 0, 0, 0], ["a", 0, 255, 0]
+  ]);
   await first().getByRole("button", { name: "修改名稱" }).click();
   await page.getByRole("textbox").fill("qwer 02");
   await click("儲存");
@@ -165,9 +186,13 @@ async function run(browser) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await page.screenshot({ path: path.join(require("node:os").tmpdir(), "fanlight-c04-mobile.png"), fullPage: true });
-  // C05: a manual choice belongs only to the open group.
+  // T05: a retained connection receives two flashes on entry.
+  await page.evaluate(() => { window.bt.writes.length = 0; });
   await page.locator(".zone").first().click();
   await heading("第一區");
+  await page.waitForFunction(() => window.bt.writes.length >= 4);
+  assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.id)), ["a", "a", "a", "a"]);
+  // C05: a manual choice belongs only to the open group.
   await pick("a");
   await click("手動連線");
   await page.getByText(/QWER Alt · 已連線/).waitFor();
@@ -224,7 +249,85 @@ async function run(browser) {
   await page.getByText(/請先新增手燈/).waitFor();
   assert.ok(await button("新增手燈").isEnabled());
   assert.deepEqual(errors, []);
-  console.log("C04 and C05 browser checks passed");
+  // D03: use existing authorized devices and a long preset list on mobile.
+  await click("‹ 返回首頁");
+  await heading("我的快選區");
+  await page.evaluate(() => {
+    const key = "fanlight-wand.settings";
+    const data = JSON.parse(localStorage.getItem(key));
+    data.devices = [{ deviceId: "a", name: "Left", profileId: "qwer" }];
+    data.zones[0].deviceIds = ["a"];
+    data.zones[0].presets = Array.from({ length: 24 }, (_, i) => ({
+      id: String(i), name: i ? "Color " + i : "", hex: "#FF8000", brightness: 50
+    }));
+    localStorage.setItem(key, JSON.stringify(data));
+    window.bt.writes.length = 0;
+  });
+  const baseline = await stored();
+  await page.locator(".zone").first().click();
+  await page.getByText("已連線 1 / 1").waitFor();
+  const grid = page.locator(".preset-grid button");
+  assert.equal(await grid.count(), 24);
+  await grid.first().click();
+  assert.equal(await grid.first().getAttribute("aria-pressed"), "true");
+  await page.waitForFunction(() => window.bt.writes.at(-1)?.bytes.slice(3, 6).join() === "128,64,0");
+  const off = button("全部熄燈");
+  const position = await off.boundingBox();
+  await click("修改手燈");
+  await click("取消");
+  await heading("第一區");
+  assert.equal(await grid.first().getAttribute("aria-pressed"), "true");
+  await grid.last().scrollIntoViewIfNeeded();
+  assert.deepEqual(await off.boundingBox(), position);
+  await off.click();
+  await page.waitForFunction(() => window.bt.writes.at(-1)?.bytes.slice(3, 6).join() === "0,0,0");
+  assert.equal(await off.getAttribute("aria-pressed"), "true");
+  assert.equal(await grid.first().getAttribute("aria-pressed"), "false");
+  await click("‹ 返回首頁");
+  await heading("我的快選區");
+  assert.equal(await page.locator("#error").textContent(), "");
+  assert.deepEqual(await stored(), baseline);
+  await page.locator(".zone").first().click();
+  assert.equal(await off.getAttribute("aria-pressed"), "false");
+  assert.deepEqual(errors, []);
+  // D04: the failed stick can be retried without reopening a chooser.
+  await page.getByText("已連線 1 / 1").waitFor();
+  await off.click();
+  await page.waitForFunction(() => window.bt.writes.at(-1)?.bytes.slice(3, 6).join() === "0,0,0");
+  await page.evaluate(() => {
+    window.bt.failures = 4;
+    window.bt.writes.length = 0;
+    window.bt.drop("a");
+  });
+  await page.getByText(/等待重試.*第 1\/3 次重試，剩餘 3 秒/).waitFor();
+  await page.getByText("已連線 0 / 1").waitFor();
+  await grid.first().click();
+  await page.getByText(/剩餘 2 秒/).waitFor();
+  await page.getByText(/請檢查手燈電源及距離/).waitFor({ timeout: 13000 });
+  await click("重新連線");
+  await page.getByText("已連線 1 / 1").waitFor();
+  await page.waitForFunction(() => window.bt.writes.length > 0);
+  assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.bytes.slice(3, 6))), [[128, 64, 0]]);
+  assert.deepEqual(errors, []);
+  // D05: two silent failures, then four failed writebacks and a manual recovery.
+  await page.evaluate(() => { window.bt.writeFailures = 7; });
+  for (const remaining of [6, 5]) {
+    await grid.first().click();
+    await page.waitForFunction(n => window.bt.writeFailures === n, remaining);
+    assert.equal(await page.locator("#error").textContent(), "");
+    assert.equal(await page.locator(".connection-count").textContent(), "已連線 1 / 1");
+  }
+  await grid.first().click();
+  await page.getByText(/等待重試.*第 1\/3 次重試/).waitFor();
+  await off.click();
+  await page.getByText(/無法控制/).waitFor({ timeout: 13000 });
+  assert.equal(await page.evaluate(() => window.bt.writeFailures), 0);
+  await click("重新連線");
+  await page.getByText("已連線 1 / 1").waitFor();
+  assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.bytes.slice(3, 6))),
+    [[128, 64, 0], [0, 0, 0]]);
+  assert.deepEqual(errors, []);
+  console.log("C04, C05 and D03–D05 browser checks passed");
 }
 
 (async () => {

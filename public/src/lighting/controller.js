@@ -1,0 +1,142 @@
+import { normalizeHex, toRgb, validateBrightness } from "../domain/color.js";
+import { createWriter } from "./writer.js";
+
+const idle = Object.freeze({ kind: "idle" });
+const off = Object.freeze({ kind: "off" });
+const transient = { force: true, repeat: false };
+const white = toRgb("#FFFFFF", 50);
+
+function color(hex, brightness = 100) {
+  return Object.freeze({ kind: "color", hex: normalizeHex(hex), brightness: validateBrightness(brightness) });
+}
+
+// One controller per live connection. Temporary flashes never replace the target.
+export function createController(connection, { clock } = {}) {
+  const writer = createWriter(connection, { clock });
+  const timers = clock ?? globalThis;
+  let target = idle, generation = 0, timer = null;
+  const unsubscribe = connection.subscribe(state => {
+    if (state.status !== "connected") {
+      cancel();
+      unsubscribe();
+    }
+  });
+
+  function cancel() {
+    generation++;
+    timers.clearTimeout(timer);
+    timer = null;
+    writer.cancelPending();
+  }
+
+  function apply(force) {
+    return target.kind === "color"
+      ? writer.color(toRgb(target.hex, target.brightness), { force })
+      : writer.off({ force });
+  }
+
+  function flash(count) {
+    cancel();
+    const token = generation;
+    async function step(index) {
+      if (token !== generation) return;
+      if (index === count * 2) {
+        // The last dark phase already leaves an unknown or off target dark.
+        if (target.kind === "color") await apply(true);
+        return;
+      }
+      const result = await (index % 2 ? writer.off(transient) : writer.color(white, transient));
+      if (token !== generation || result.status === "cancelled") return;
+      if (result.status !== "written") {
+        await apply(true);
+        return;
+      }
+      timer = timers.setTimeout(() => step(index + 1), 300);
+    }
+    void step(0);
+  }
+
+  function set(command, force = false) {
+    cancel();
+    target = command;
+    return apply(force);
+  }
+
+  return {
+    get target() { return target; },
+    color: (hex, brightness) => set(color(hex, brightness)),
+    off: () => set(off),
+    async test(hex) {
+      const command = color(hex);
+      cancel();
+      const token = generation;
+      const result = await writer.color(toRgb(command.hex), transient);
+      if (token === generation && result.status === "written") target = command;
+      return result;
+    },
+    sync(command, first) {
+      if (first && command.kind !== "off") {
+        target = command;
+        flash(2);
+      } else {
+        return set(command, true);
+      }
+    },
+    identify: () => flash(3),
+    cancel,
+    subscribe: writer.subscribe
+  };
+}
+
+// One instance per visit. A new controller for a known ID means a reconnect.
+export function createGroupLights() {
+  const seen = new Set(), active = new Map(), restored = new WeakMap();
+  let target = idle;
+
+  function update(command) {
+    target = command;
+    for (const light of active.values()) {
+      if (target.kind === "color") void light.color(target.hex, target.brightness);
+      else void light.off();
+    }
+  }
+
+  return {
+    get target() { return target; },
+    color: (hex, brightness) => update(color(hex, brightness)),
+    off: () => update(off),
+    // Keep the new channel private until it has applied the current snapshot.
+    async restore(light) {
+      while (true) {
+        const command = target;
+        const result = await light.sync(command, false);
+        if (result.status !== "written") return false;
+        if (command === target) {
+          restored.set(light, command);
+          return true;
+        }
+      }
+    },
+    reconcile(connected) {
+      for (const [id, light] of active) {
+        if (connected.get(id) !== light) {
+          light.cancel();
+          active.delete(id);
+        }
+      }
+      for (const [id, light] of connected) {
+        if (active.get(id) === light) continue;
+        active.set(id, light);
+        if (restored.get(light) !== target) light.sync(target, !seen.has(id));
+        restored.delete(light);
+        seen.add(id);
+      }
+    },
+    leave() {
+      for (const light of active.values()) light.cancel();
+      active.clear();
+      seen.clear();
+      target = idle;
+    }
+  };
+}

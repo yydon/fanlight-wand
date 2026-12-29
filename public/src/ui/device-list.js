@@ -13,16 +13,26 @@ export function renderDeviceList(root, devices, manager, registry, actions) {
     const state = manager.state(device.deviceId);
     const label = registry.getProfile(device.profileId)?.name ?? device.profileId;
     summary.textContent = label + " · " + t("deviceState_" + state.status);
+    if (state.status === "waiting") summary.textContent += " · " + t("retryCountdown", state);
+    if (state.exhausted) summary.textContent += " · " + t(state.recovery ? "bleUncontrollable" : "checkPower");
+    else if (state.error) summary.textContent += " · " + state.error.message;
     const controls = document.createElement("div");
     controls.className = "device-actions";
     function add(key, action, requiresBluetooth = false) {
       const control = button(t(key), action);
-      control.disabled = manager.busy || (requiresBluetooth && !manager.supported);
+      control.disabled = manager.busy || (requiresBluetooth && (!manager.supported || state.status === "connecting"));
       controls.append(control);
+      return control;
     }
+    const identify = add("identify", () => actions.identify(device.deviceId));
+    identify.disabled ||= state.status !== "connected";
     if (actions.disconnect && state.status === "connected") {
       add("disconnect", () => actions.disconnect(device.deviceId));
     } else {
+      if (actions.retry && state.status === "failed" &&
+          !["permission", "notAuthorized", "lookupUnavailable", "unsupported"].includes(state.error?.code)) {
+        add("deviceReconnect", () => actions.retry(device.deviceId), true);
+      }
       if (actions.reconnect) add("deviceReconnect", () => actions.reconnect(device.deviceId), true);
       add("deviceManual", () => actions.manual(device.deviceId), true);
     }

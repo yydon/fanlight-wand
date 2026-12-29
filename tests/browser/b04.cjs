@@ -40,7 +40,9 @@ async function run(browser) {
   assert.deepEqual((await stored()).zones.map(z => z.deviceIds), [["test-device"], ["test-device"]]);
   await page.locator(".zone").first().click();
   await page.getByText("尚未設定快速按鈕").waitFor();
+  assert.ok(await button("辨識").isDisabled());
   await click("修改手燈");
+  assert.ok(await page.locator("[data-identify]").first().isDisabled());
   await box.uncheck();
   assert.ok(await button("儲存").isDisabled());
   confirm(false);
