@@ -124,7 +124,9 @@ async function run(browser) {
     await heading("我的快選區");
   }
   await left().getByRole("button", { name: "忘記手燈" }).click();
-  await page.getByText(/以下快選區仍在使用：第一區、第二區/).waitFor();
+  await heading("忘記手燈");
+  await click("取消");
+  await heading("我的快選區");
   assert.equal((await stored()).devices.length, 2);
   const before = await stored();
   await left().getByRole("button", { name: "修正型號" }).click();
@@ -207,6 +209,20 @@ async function run(browser) {
   await heading("第一區");
   assert.deepEqual((await stored()).zones, previous.zones);
   assert.equal((await stored()).devices.length, 2);
+  assert.deepEqual(errors, []);
+  await page.locator(".language").selectOption("zh-Hant");
+  await click("‹ 返回首頁");
+  await heading("我的快選區");
+  for (const name of ["左手 <script>", "右手"]) {
+    await page.getByRole("region", { name, exact: true }).getByRole("button", { name: "忘記手燈" }).click();
+    await page.getByRole("checkbox").check();
+    await click("儲存");
+    await heading("我的快選區");
+  }
+  assert.deepEqual((await stored()).zones.map(zone => zone.deviceIds), [[], []]);
+  await page.locator(".zone").first().click();
+  await page.getByText(/請先新增手燈/).waitFor();
+  assert.ok(await button("新增手燈").isEnabled());
   assert.deepEqual(errors, []);
   console.log("C04 and C05 browser checks passed");
 }

@@ -76,6 +76,19 @@ export function createSettings(repository) {
       events.addEventListener("members", notify);
       return () => events.removeEventListener("members", notify);
     },
+    forgetDevice(id, baseline) {
+      return commit(data => {
+        const current = data.devices.find(item => item.deviceId === id);
+        if (!current) throw new Error(t("deviceRemoved"));
+        if (baseline && (current.name !== baseline.name || current.profileId !== baseline.profileId)) {
+          throw new Error(t("deviceChanged"));
+        }
+        data.devices = data.devices.filter(item => item.deviceId !== id);
+        for (const zone of data.zones) {
+          zone.deviceIds = zone.deviceIds.filter(member => member !== id);
+        }
+      });
+    },
     // Treat registration and membership replacement as one settings write.
     prepareReplacement(zoneId, originalId, selectedId) {
       function inspect(data) {
@@ -106,12 +119,16 @@ export function createSettings(repository) {
     },
     newZone(id = crypto.randomUUID()) {
       const zone = { id, name: "", deviceIds: [], presets: [] };
-      return createDraft(zone, value => commit(settings => settings.zones.push(value)));
+      return createDraft(zone, value => commit(settings => {
+        if (!value.deviceIds.length) throw new Error(t("atLeastOne"));
+        settings.zones.push(value);
+      }));
     },
     editZone(id, field) {
       if (!zoneFields.includes(field)) throw new Error(t("badField"));
       const zone = zoneById(repository.load(), id);
       return createDraft(zone[field], value => commit(settings => {
+        if (field === "deviceIds" && !value.length) throw new Error(t("atLeastOne"));
         zoneById(settings, id)[field] = value;
       }));
     },

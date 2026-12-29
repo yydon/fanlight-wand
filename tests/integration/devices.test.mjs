@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSettings } from "../../public/src/app/settings.js";
-import { createDevices, DeviceInUseError } from "../../public/src/app/devices.js";
+import { createDevices } from "../../public/src/app/devices.js";
 import { createSettingsRepository, SETTINGS_KEY } from "../../public/src/storage/repository.js";
 import { createRegistry } from "../../public/src/bluetooth/registry.js";
 import { createBluetoothAdapter } from "../../public/src/bluetooth/adapter.js";
@@ -140,25 +140,17 @@ test("T29: failed correction save preserves original data and tested draft; retr
   await manager.disconnectAll();
 });
 
-test("T03: forget lists all referencing zones and rechecks latest memberships before writing", async () => {
+test("T03: forget removes shared memberships while preserving groups and other sticks", async () => {
   const { seed, manager, repository } = setup();
   seed();
-  const before = repository.load();
-  await assert.rejects(manager.forget("a"), error => {
-    assert.ok(error instanceof DeviceInUseError);
-    assert.deepEqual(error.zones.map(z => z.name), ["First", "Second"]);
-    assert.match(error.message, /First、Second/);
-    return true;
-  });
-  assert.deepEqual(repository.load(), before);
-  const next = repository.load();
-  next.zones = [];
-  repository.save(next);
-  // A new association created while a confirmation dialog is open must block deletion.
-  next.zones = [before.zones[1]];
-  repository.save(next);
-  await assert.rejects(manager.forget("a"), DeviceInUseError);
-  assert.equal(repository.load().devices.length, 1);
+  const data = repository.load();
+  data.devices.push({ deviceId: "b", profileId: "qwer", name: "Other" });
+  data.zones[1].deviceIds.push("b");
+  const expected = repository.save(data);
+  expected.devices.shift();
+  for (const zone of expected.zones) zone.deviceIds.shift();
+  await manager.forget("a");
+  assert.deepEqual(repository.load(), expected);
 });
 
 test("forget disconnects only after successful save; failed storage keeps the record and connection", async () => {
@@ -271,7 +263,7 @@ test("page shutdown while chooser is open never connects a late selection", asyn
 });
 
 test("T03: forget draft requires confirmation and rechecks all zones at save", async () => {
-  const { manager, repository, add, device } = setup();
+  const { manager, repository, add } = setup();
   (await add()).save();
   const draft = manager.prepareForget("a");
   assert.throws(() => draft.save(), /確認/);
@@ -279,10 +271,9 @@ test("T03: forget draft requires confirmation and rechecks all zones at save", a
   const data = repository.load();
   data.zones.push({ id: "x", name: "Live", deviceIds: ["a"], presets: [] });
   repository.save(data);
-  assert.throws(() => draft.save(), DeviceInUseError);
-  assert.equal(device.gatt.connected, true);
-  assert.deepEqual(repository.load(), data);
-  draft.discard();
+  draft.save();
+  assert.deepEqual(repository.load().zones, [{ ...data.zones[0], deviceIds: [] }]);
+  assert.deepEqual(repository.load().devices, []);
   await manager.disconnectAll();
 });
 

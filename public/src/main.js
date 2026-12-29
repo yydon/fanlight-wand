@@ -74,6 +74,8 @@ function refreshDeviceList() {
     const { devices, zones } = settings.load();
     const zone = zones.find(item => item.id === screen.id);
     if (!zone) return;
+    const add = root.querySelector('[data-bluetooth="true"]');
+    if (add) add.disabled = !adapter.supported || deviceManager.busy;
     const members = zone.deviceIds.map(id => devices.find(device => device.deviceId === id));
     renderDeviceList(root.querySelector(".zone-devices"), members, deviceManager, registry, {
       manual: id => deviceAction(() => deviceManager.reconnect(id, true, zone.id))
@@ -160,7 +162,10 @@ function render({ screen, draft }) {
     const zone = zones.find(z => z.id === screen.id);
     if (!zone) throw new Error(t("removed"));
     const edit = field => attempt(() => openScreen({ type: field }, settings.editZone(zone.id, field)));
-    renderZone(root, zone, { back, rename: () => edit("name"), members: () => edit("deviceIds") });
+    renderZone(root, zone, {
+      hasDevices: devices.length > 0,
+      addDevice: () => deviceAction(() => deviceManager.add()),
+      back, rename: () => edit("name"), members: () => edit("deviceIds") });
     refreshDeviceList();
   } else if (["device", "deviceName", "forget"].includes(screen.type)) {
     renderDeviceEditor(root, draft, { ...actions,

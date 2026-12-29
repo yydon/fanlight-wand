@@ -69,7 +69,20 @@ export function renderZone(root, zone, actions) {
   root.querySelector("h1").textContent = zone.name;
   const presets = root.querySelector("p");
   presets.textContent = zone.presets.map(p => p.name || p.hex).join(t("separator")) || t("none");
-  root.querySelector(".actions").append(button(t("rename"), actions.rename), button(t("editMembers"), actions.members));
+  const controls = root.querySelector(".actions");
+  controls.append(button(t("rename"), actions.rename));
+  if (!zone.deviceIds.length) {
+    const hint = document.createElement("p");
+    hint.textContent = t(actions.hasDevices ? "selectForGroup" : "addForGroup");
+    const section = root.querySelector("section");
+    section.append(hint);
+    if (!actions.hasDevices) {
+      const add = button(t("addDevice"), actions.addDevice, "primary");
+      add.dataset.bluetooth = "true";
+      section.append(add);
+    }
+  }
+  if (actions.hasDevices) controls.append(button(t("editMembers"), actions.members));
   root.prepend(button(t("back"), actions.back, "quiet"));
 }
 

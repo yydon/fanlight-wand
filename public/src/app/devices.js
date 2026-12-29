@@ -1,16 +1,7 @@
 import { createSettings } from "./settings.js";
 import { t } from "../i18n/index.js";
-import { zonesUsingDevice } from "../domain/rules.js";
 import { toRgb } from "../domain/color.js";
 import { createConnection, ConnectionError } from "../bluetooth/connection.js";
-
-export class DeviceInUseError extends Error {
-  constructor(zones) {
-    super(t("deviceInUse", { zones: zones.map(zone => zone.name).join(t("separator")) }));
-    this.name = "DeviceInUseError";
-    this.zones = zones.map(({ id, name }) => ({ id, name }));
-  }
-}
 
 // Owns committed connections by device ID. An editor's connection stays private
 // until storage succeeds, even after an explicit candidate test has enabled it.
@@ -51,24 +42,11 @@ export function createDevices({ repository, adapter, registry, settings = create
     } finally { pendingOperation = null; busy = false; emit(); }
   }
 
-  function removable(data, id) {
-    const device = find(data, id);
-    const zones = zonesUsingDevice(data.zones, id);
-    if (zones.length) throw new DeviceInUseError(zones);
-    return device;
-  }
-
   // Validate and persist synchronously so navigation stays open on failure.
   // Only the Bluetooth cleanup runs asynchronously.
   function commitForget(id, baseline) {
     available();
-    const data = repository.load();
-    const current = removable(data, id);
-    if (baseline && (current.name !== baseline.name || current.profileId !== baseline.profileId)) {
-      throw new Error(t("deviceChanged"));
-    }
-    data.devices = data.devices.filter(item => item.deviceId !== id);
-    const saved = repository.save(data);
+    const saved = settings.forgetDevice(id, baseline);
     const entry = entries.get(id);
     entry?.unsubscribe();
     entries.delete(id);
@@ -326,7 +304,7 @@ export function createDevices({ repository, adapter, registry, settings = create
     },
     prepareForget(id) {
       available();
-      const baseline = removable(repository.load(), id);
+      const baseline = find(repository.load(), id);
       let closed = false;
       return {
         kind: "forget", name: baseline.name, confirmed: false,

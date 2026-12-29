@@ -48,8 +48,9 @@ test("one device can serve several zones with independent preset lists", () => {
   assert.deepEqual(normalizeSettings(settings([], [])), settings([], []));
 });
 
-test("reject empty, duplicate and dangling references", () => {
-  for (const ids of [[], ["a", "a"], ["missing"]]) {
+test("allow empty groups but reject duplicate and dangling references", () => {
+  assert.deepEqual(normalizeSettings(settings([zone("z", "Z", [])])).zones[0].deviceIds, []);
+  for (const ids of [["a", "a"], ["missing"]]) {
     assert.throws(() => normalizeSettings(settings([zone("z", "Z", ids)])), /快選區/);
   }
   assert.throws(() => normalizeSettings(settings([], [device("a"), device("a")])), /手燈 ID/);

@@ -98,7 +98,7 @@ export function normalizeSettings(settings, profileName = id => id.toUpperCase()
     const name = cleanName(zone.name, t("group"), 30);
     if (!name) throw new Error(t("required"));
     reserve(names, nameKey(name), t("groupNames"));
-    if (!Array.isArray(zone.deviceIds) || !zone.deviceIds.length) {
+    if (!Array.isArray(zone.deviceIds)) {
       throw new Error(t("atLeastOne"));
     }
     const members = new Set();
