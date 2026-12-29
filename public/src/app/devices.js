@@ -379,6 +379,10 @@ export function createDevices({ repository, adapter, registry, settings = create
       monitored.set(id, { restore, failures: 0, recovering: false });
       if (entries.get(id)?.connection.getState().status !== "connected") restoreMember(id);
     },
+    stopMonitoring() {
+      monitored.clear();
+      retries.clear();
+    },
     retry(id) {
       if (monitored.has(id) && retries.state(id)?.status === "failed") restoreMember(id);
     },

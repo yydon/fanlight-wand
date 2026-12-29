@@ -55,6 +55,9 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
   addDevice.dataset.bluetooth = "true";
   addDevice.disabled = !actions.canConnect;
   root.querySelector(".device-toolbar").append(addDevice);
+  const disconnectAll = button(t("disconnectAll"), actions.disconnectAll);
+  disconnectAll.dataset.disconnectAll = "true";
+  root.querySelector(".device-toolbar").append(disconnectAll);
   for (const candidate of candidates) {
     const row = document.createElement("div");
     row.className = "bar";

@@ -120,6 +120,9 @@ function refreshDeviceList() {
   for (const control of root.querySelectorAll('[data-bluetooth="true"]')) {
     control.disabled = !adapter.supported || deviceManager.busy;
   }
+  const disconnectAll = root.querySelector('[data-disconnect-all]');
+  if (disconnectAll) disconnectAll.disabled = deviceManager.busy ||
+    !settings.load().devices.some(device => deviceManager.state(device.deviceId).status === "connected");
 }
 deviceManager.subscribe(({ error }) => {
   if (error) errorBox.textContent = error.message;
@@ -145,7 +148,7 @@ window.addEventListener("pageshow", resumePage);
 window.addEventListener("pagehide", event => {
   if (event.persisted) return deviceManager.suspend();
   if (session) session.leave();
-  else void deviceManager.disconnectAll();
+  void deviceManager.disconnectAll();
   session = null;
 });
 
@@ -217,6 +220,7 @@ function render({ screen, draft }) {
       remember,
       addDevice: () => deviceAction(() => deviceManager.add()),
       canConnect: adapter.supported && !deviceManager.busy,
+      disconnectAll: () => attempt(() => deviceManager.disconnectAll()),
       manage: () => attempt(() => openScreen({ type: "order" }, settings.editZoneList())),
       create: () => attempt(() => openScreen({ type: "new" }, settings.newZone())),
       select: id => openScreen({ type: "zone", id })
@@ -278,7 +282,9 @@ setupLanguage(() => {
 
 function leaveForUpdate() {
   if (!navigation.leaveAll()) return false;
-  if (!session) void deviceManager.disconnectAll();
+  session?.leave();
+  session = null;
+  void deviceManager.disconnectAll();
   depth = 0;
   history.replaceState({ depth }, "");
   navigation.open({ type: "home" });

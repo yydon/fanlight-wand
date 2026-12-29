@@ -71,7 +71,7 @@ export function createSession({ devices, settings, zone }) {
       stopMembers();
       lights.leave();
       selectedId = null;
-      return devices.disconnectAll();
+      devices.stopMonitoring();
     }
   };
 }

@@ -71,7 +71,7 @@ test("T15: retained and restored models get the same command, outside stick rele
     "ed3823c3d92e1b9d69000194db6c5244"]);
   assert.ok(a.gatt.connected && b.gatt.connected);
   await session.leave();
-  assert.ok(!a.gatt.connected && !b.gatt.connected);
+  assert.ok(a.gatt.connected && b.gatt.connected);
   assert.equal(a.writes.length, 3);
   assert.equal(b.writes.length, 3);
 });
@@ -212,7 +212,7 @@ test("T13: independent countdown, four attempts, manual reset and reset after su
   await session.leave();
 });
 
-test("T16: leaving with a lit stick and a waiting peer cancels all future output", async () => {
+test("T16: returning home retains connected sticks and cancels retries", async () => {
   const { enter, clock, a, c } = await setup(["a", "c"]);
   a.connectErrors.push(networkFailure());
   const session = enter();
@@ -222,9 +222,27 @@ test("T16: leaving with a lit stick and a waiting peer cancels all future output
   assert.equal(c.writes.at(-1).bytes[5], 255);
   await session.leave();
   await clock.advance(60000);
-  assert.equal(c.gatt.connected, false);
+  assert.equal(c.gatt.connected, true);
   assert.equal(c.writes.length, count);
   assert.deepEqual(a.attempts, [0]);
+});
+
+test("T16: disconnect all on home releases connections without changing settings or sending off", async () => {
+  const { enter, clock, a, c, devices, settings } = await setup(["a", "c"]);
+  const session = enter();
+  session.select("blue");
+  await clock.advance(1400);
+  const saved = settings.load();
+  await session.leave();
+  assert.ok(a.gatt.connected && c.gatt.connected);
+  const counts = [a.writes.length, c.writes.length];
+  await devices.disconnectAll();
+  await clock.advance(60000);
+  assert.ok(!a.gatt.connected && !c.gatt.connected);
+  assert.deepEqual([a.writes.length, c.writes.length], counts);
+  assert.deepEqual(settings.load(), saved);
+  assert.deepEqual(a.attempts, [0]);
+  assert.deepEqual(c.attempts, [0]);
 });
 
 test("10 second timeout ignores late GATT success, never overlaps or replays it", async () => {
