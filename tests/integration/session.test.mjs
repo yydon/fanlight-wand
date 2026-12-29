@@ -1,3 +1,4 @@
+import { createPreview } from "../../public/src/app/preview.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createSession } from "../../public/src/app/session.js";
@@ -497,5 +498,146 @@ test("T20: deleting the selected preset keeps the active color through a D04 ret
   assert.equal(a.writes.length, before + 1);
   assert.deepEqual([...a.writes.at(-1).bytes.slice(3, 6)], [128, 64, 0]);
   assert.equal(session.selectedId, null);
+  await session.leave();
+});
+
+test("T14: resume repairs only silent GATT loss and keeps the original visit", async () => {
+  const { enter, devices, clock, a, c } = await setup(["a", "c"]);
+  const session = enter();
+  session.select("dim");
+  await clock.advance(1500);
+  const before = a.writes.length;
+  devices.suspend();
+  assert.ok(a.gatt.connected && c.gatt.connected);
+  a.gatt.connected = false; // No gattserverdisconnected event during sleep.
+  await clock.advance(60000);
+  devices.resume();
+  devices.resume();
+  await clock.advance(2000);
+  assert.equal(c.attempts.length, 1);
+  assert.equal(c.writes.length, before);
+  assert.equal(a.attempts.length, 2);
+  assert.equal(a.writes.length, before + 1);
+  assert.deepEqual([...a.writes.at(-1).bytes.slice(3, 6)], [128, 64, 0]);
+  assert.equal(session.selectedId, "dim");
+  await session.leave();
+});
+
+test("T14: background disconnect defers retry, no restart for explicit disconnect or lost permission", async () => {
+  const { enter, devices, clock, bluetooth, a, b, c } = await setup(["a", "b", "c"]);
+  bluetooth.revoke("b");
+  const session = enter();
+  session.off();
+  await clock.advance(100);
+  await devices.disconnect("c");
+  devices.suspend();
+  a.disconnect();
+  bluetooth.choices.push(b);
+  await bluetooth.requestDevice({});
+  await clock.advance(15000);
+  assert.equal(a.attempts.length, 1);
+  devices.resume();
+  devices.resume();
+  await clock.advance(100);
+  assert.equal(a.attempts.length, 2);
+  assert.equal(c.attempts.length, 1);
+  assert.equal(b.attempts.length, 0);
+  assert.equal(devices.state("b").error.code, "notAuthorized");
+  await session.leave();
+});
+
+test("T14: countdown keeps its deadline, skips missed ticks and respects exhausted budget", async () => {
+  const { enter, devices, clock, a } = await setup(["a"]);
+  a.connectErrors.push(...Array.from({ length: 4 }, networkFailure));
+  const session = enter();
+  await clock.advance(500);
+  devices.suspend();
+  await clock.advance(1700);
+  devices.resume();
+  assert.deepEqual(devices.state("a"), { status: "waiting", retry: 1, seconds: 1, due: 3000 });
+  await clock.advance(800);
+  assert.equal(devices.state("a").retry, 2);
+  devices.suspend();
+  await clock.advance(60000);
+  assert.deepEqual(a.attempts, [0, 3000]);
+  devices.resume();
+  devices.resume();
+  await clock.advance(0);
+  assert.equal(devices.state("a").retry, 3);
+  await clock.advance(3000);
+  assert.ok(devices.state("a").exhausted);
+  devices.suspend();
+  devices.resume();
+  await clock.advance(30000);
+  assert.deepEqual(a.attempts, [0, 3000, 63000, 66000]);
+  await session.leave();
+});
+
+test("T14: a pending connection keeps its original timeout across background transitions", async () => {
+  const { enter, devices, clock, a } = await setup(["a"], 15000);
+  const session = enter();
+  await clock.advance(500);
+  devices.suspend();
+  await clock.advance(11000);
+  devices.resume();
+  assert.equal(devices.state("a").due, 13000);
+  assert.equal(devices.state("a").seconds, 2);
+  a.connectMs = 0;
+  await clock.advance(1500);
+  devices.resume();
+  await clock.advance(2200);
+  assert.deepEqual(a.attempts, [0, 15000]);
+  assert.equal(devices.state("a").status, "connected");
+  await session.leave();
+});
+
+test("T14: cancel first flash and queued previews, restore once without changing the draft", async () => {
+  const { enter, devices, clock, a, settings } = await setup(["a"]);
+  const session = enter();
+  session.select("blue");
+  await clock.advance(100);
+  devices.suspend();
+  await clock.advance(30000);
+  assert.equal(a.writes.length, 1);
+  devices.resume();
+  devices.resume();
+  await clock.advance(2000);
+  assert.deepEqual(a.writes.map(w => [...w.bytes.slice(3, 6)]), [[128, 128, 128], [0, 0, 255]]);
+  const draft = settings.editZone("z", "presets");
+  const preview = createPreview({ devices, session, draft, ids: ["a"] });
+  const p = draft.value[1];
+  preview.show(p);
+  await clock.advance(10);
+  p.hex = "#00FF00";
+  preview.show(p);
+  devices.suspend();
+  await clock.advance(30000);
+  assert.equal(a.writes.length, 3);
+  devices.resume();
+  preview.commit();
+  await clock.advance(500);
+  assert.equal(a.writes.length, 4);
+  assert.deepEqual([...a.writes.at(-1).bytes.slice(3, 6)], [0, 0, 255]);
+  assert.equal(session.selectedId, "blue");
+  assert.equal(p.hex, "#00FF00");
+  await session.leave();
+});
+
+test("T14: write recovery keeps its shared retry budget during sleep", async () => {
+  const { enter, devices, clock, a } = await setup(["a"]);
+  const session = enter();
+  session.off();
+  await clock.advance(80);
+  a.writeErrors.push(...Array.from({ length: 4 }, networkFailure));
+  await failThree(session, clock, a);
+  assert.equal(devices.state("a").retry, 1);
+  devices.suspend();
+  await clock.advance(10000);
+  devices.resume();
+  await clock.advance(0);
+  assert.equal(devices.state("a").retry, 2);
+  await clock.advance(10000);
+  assert.equal(devices.state("a").recovery, true);
+  assert.equal(a.attempts.length, 5);
   await session.leave();
 });

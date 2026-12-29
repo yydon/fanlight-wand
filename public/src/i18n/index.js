@@ -35,14 +35,15 @@ export function setupLanguage(refresh) {
     refresh();
   }
 
-  function restore() {
+  function restore(initial = false) {
     let saved;
     try {
       saved = localStorage.getItem(preference);
     } catch {
       // Keep the selector usable even if storage is blocked.
     }
-    apply(saved);
+    // A retained page already has its form values, focus and scroll position.
+    if (initial || (locales.has(saved) && saved !== language)) apply(saved);
   }
 
   select.onchange = () => {
@@ -57,5 +58,5 @@ export function setupLanguage(refresh) {
   window.addEventListener("pageshow", event => {
     if (event.persisted) restore();
   });
-  restore();
+  restore(true);
 }

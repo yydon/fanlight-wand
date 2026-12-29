@@ -11,7 +11,7 @@ export function button(label, action, className = "") {
 
 export function renderHome(root, { zones, devices }, actions, candidates) {
   root.innerHTML = `
-    <div class="bar"><h1>${t("groups")}</h1></div>
+    <div class="bar home-title"><h1>${t("groups")}</h1></div>
     <div class="zones"></div>
     <section class="devices">
       <div class="bar"><h2>${t("devices")}</h2><a href="./a02/">${t("probeLinkShort")}</a></div>
@@ -20,6 +20,7 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
     </section>`;
   const bar = root.querySelector(".bar");
   if (zones.length) bar.append(button(t("manage"), actions.manage));
+  bar.append(button(t("help"), actions.help, "help-link"));
   const list = root.querySelector(".zones");
   for (const zone of zones) {
     const card = button("", () => actions.select(zone.id), "zone");
@@ -61,6 +62,22 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
       button(t("save"), () => actions.remember(candidate)));
     devicesList.append(row);
   }
+}
+
+export function renderHelp(root, back) {
+  const steps = ["addDevice", "newGroup", "editPresets", "helpControl"];
+  const topics = ["helpConnect", "helpForget", "helpOffline"];
+  root.innerHTML = `
+    <h1>${t("help")}</h1>
+    <ol class="guide">${steps.map(key => `
+      <li><h2>${t(key)}</h2><p>${t(key + "Guide")}</p></li>`).join("")}
+    </ol>
+    <section class="faq">
+      <h2>${t("helpFAQ")}</h2>
+      ${topics.map(key => `
+        <details><summary>${t(key)}</summary><p>${t(key + "Guide")}</p></details>`).join("")}
+    </section>`;
+  root.prepend(button(t("back"), back, "quiet"));
 }
 
 export function orderControls(list, i, length, name, move) {

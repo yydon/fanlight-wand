@@ -46,6 +46,11 @@ async function run(browser, width, height, lang) {
   };
   await app.locator(".zone").first().waitFor();
   await check("home");
+  await tap(".help-link");
+  await tap(".faq summary");
+  await check("guide");
+  await tap(".quiet");
+  await app.locator(".zone").first().waitFor();
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "dark");
   const homeActions = await app.locator(".device-card").first().locator("button").allTextContents();
   const en = lang === "en";

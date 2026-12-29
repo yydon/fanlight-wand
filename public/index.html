@@ -5,28 +5,47 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#101122">
   <title data-i18n="appTitle">Fanlight Wand • 通用手燈控制器</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/wand-180.png">
   <link rel="icon" href="./icons/wand.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles/base.css">
   <link rel="stylesheet" href="./styles/screens.css">
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
-  <main>
+  <noscript>請啟用 JavaScript 後重新載入。 Enable JavaScript and reload.</noscript>
+  <dialog id="announcement" aria-labelledby="release-title" aria-describedby="release-notes">
+    <h2 id="release-title" data-i18n="releaseTitle"></h2>
+    <p id="release-notes" data-i18n="releaseNotes"></p>
+    <form method="dialog"><button class="primary" data-i18n="continueApp" autofocus></button></form>
+  </dialog>
+  <main hidden>
     <header>
       <img src="./icons/wand.svg" alt="" width="38" height="38">
       <strong>Fanlight Wand</strong>
       <span data-i18n="appName">通用手燈控制器</span>
       <select class="language" data-label="language" aria-label="語言"></select>
     </header>
+    <aside id="update" hidden>
+      <strong data-i18n="updateAvailable" role="status"></strong>
+      <p data-i18n="updateHint"></p>
+      <div class="actions">
+        <button id="later" data-i18n="later"></button>
+        <button id="apply-update" class="primary" data-i18n="applyUpdate"></button>
+      </div>
+    </aside>
     <div id="language-note" role="status"></div>
     <div id="error" role="alert"></div>
-    <div id="app"><noscript>請啟用 JavaScript 後重新載入。 Enable JavaScript and reload.</noscript></div>
+    <div id="app"></div>
     <details id="checks">
       <summary data-i18n="checks">瀏覽器環境</summary>
       <dl>
         <div><dt data-i18n="secure">安全環境</dt><dd id="secure" data-i18n="checking">檢查中</dd></div>
         <div><dt>Web Bluetooth</dt><dd id="bluetooth" data-i18n="checking">檢查中</dd></div>
+        <div><dt data-i18n="offline">離線快取</dt><dd id="offline" data-i18n="preparing" role="status">準備中</dd></div>
       </dl>
+      <button id="check-update" hidden data-i18n="checkUpdate"></button>
+      <p id="update-result" role="status"></p>
       <p id="status" role="status" data-i18n="loading">正在載入模組…</p>
       <a href="./a02/" data-i18n="probeLink">開啟手燈連線測試 →</a>
     </details>

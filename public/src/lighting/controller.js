@@ -15,6 +15,7 @@ export function createController(connection, { clock } = {}) {
   const writer = createWriter(connection, { clock });
   const timers = clock ?? globalThis;
   let target = idle, generation = 0, timer = null;
+  let temporary = false, suspended = false, restoreOnResume = false;
   const unsubscribe = connection.subscribe(state => {
     if (state.status !== "connected") {
       cancel();
@@ -24,6 +25,7 @@ export function createController(connection, { clock } = {}) {
 
   function cancel() {
     generation++;
+    temporary = restoreOnResume = false;
     timers.clearTimeout(timer);
     timer = null;
     writer.cancelPending();
@@ -37,10 +39,16 @@ export function createController(connection, { clock } = {}) {
 
   function flash(count) {
     cancel();
+    if (suspended) {
+      restoreOnResume = true;
+      return;
+    }
+    temporary = true;
     const token = generation;
     async function step(index) {
       if (token !== generation) return;
       if (index === count * 2) {
+        temporary = false;
         // The last dark phase already leaves an unknown or off target dark.
         if (target.kind === "color") await apply(true);
         return;
@@ -48,6 +56,7 @@ export function createController(connection, { clock } = {}) {
       const result = await (index % 2 ? writer.off(transient) : writer.color(white, transient));
       if (token !== generation || result.status === "cancelled") return;
       if (result.status !== "written") {
+        temporary = false;
         await apply(true);
         return;
       }
@@ -66,10 +75,21 @@ export function createController(connection, { clock } = {}) {
     get target() { return target; },
     color: (hex, brightness) => set(color(hex, brightness)),
     off: () => set(off),
+    suspend() {
+      suspended = true;
+      if (!temporary) return;
+      cancel();
+      restoreOnResume = true;
+    },
+    resume() {
+      suspended = false;
+      if (restoreOnResume) void set(target, true);
+    },
     preview({ hex, brightness }, previous) {
       const command = color(hex, brightness);
       cancel();
       const token = generation;
+      temporary = true;
       void writer.color(toRgb(command.hex, command.brightness), transient);
       return {
         pause() {
@@ -80,6 +100,7 @@ export function createController(connection, { clock } = {}) {
         },
         keep() {
           if (token !== generation) return false;
+          temporary = false;
           target = command;
           return true;
         }

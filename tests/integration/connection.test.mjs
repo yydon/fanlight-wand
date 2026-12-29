@@ -89,11 +89,16 @@ test("T30: profiles sharing a protocol retain separate required write modes", as
     { ...qwer, write: { ...qwer.write, mode: "withResponse" } },
     { ...twin, write: { ...twin.write, mode: "withoutResponse" } }
   ];
-  for (const [id, mode] of [["qwer", "write"], ["twin", "writeWithoutResponse"]]) {
+  for (const [id, name, mode] of [
+    ["qwer", "QWER", "write"],
+    ["twin", "Twin", "writeWithoutResponse"]
+  ]) {
     const { connection, device } = setup({ profiles, rememberedProfileId: id,
       properties: { write: true, writeWithoutResponse: true } });
     await connection.connect();
     const session = connection.getSession();
+    assert.equal(session.profile.id, id);
+    assert.equal(session.profile.name, name);
     assert.equal(session.profile.protocolId, "rgb8");
     await session.channel.write(await session.protocol.encodeColor([0, 0, 255]));
     assert.equal(device.writes[0].mode, mode);

@@ -25,6 +25,7 @@ async function run(browser) {
     const characteristic = "8ec91002-f315-4f60-9fb8-838830daea50";
     const devices = new Map(), authorized = new Set();
     window.bt = { choices: [], writes: [], failSave: false, failures: 0,
+      attempts: 0, link: id => devices.get(id).gatt,
       drop: id => devices.get(id).gatt.disconnect() };
     class Device extends EventTarget {
       constructor(id) {
@@ -32,6 +33,7 @@ async function run(browser) {
         this.gatt = {
           connected: false,
           connect: async () => {
+            window.bt.attempts++;
             if (window.bt.failures > 0) {
               window.bt.failures--;
               throw new DOMException("Out of range", "NetworkError");
@@ -405,7 +407,48 @@ async function run(browser) {
   await page.waitForFunction(() => window.bt.writes.length > 0);
   assert.deepEqual(await written(), [["a", 0, 128, 0]]);
   assert.deepEqual(errors, []);
-  console.log("C04, C05, D03–D05 and E01–E02 browser checks passed");
+  // T14: simulate retained page lifecycle events and missing disconnect notifications.
+  const attempts = await page.evaluate(() => window.bt.attempts);
+  await click("修改快速按鈕");
+  await page.locator(".edit-preset").first().click();
+  await hexField.fill("ff0000");
+  await page.waitForFunction(() => window.bt.writes.at(-1).bytes.slice(3, 6).join() === "128,0,0");
+  const linked = await page.evaluate(() => {
+    window.bt.writes.length = 0;
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+    document.dispatchEvent(new Event("freeze"));
+    return window.bt.link("a").connected;
+  });
+  assert.ok(linked);
+  await page.evaluate(() => {
+    document.dispatchEvent(new Event("resume"));
+    window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await page.waitForFunction(() => window.bt.writes.length > 0);
+  assert.deepEqual(await written(), [["a", 0, 128, 0]]);
+  assert.equal(await hexField.inputValue(), "ff0000");
+  assert.equal(await page.evaluate(() => window.bt.attempts), attempts);
+  confirm();
+  await click("取消");
+  await heading("第一區");
+  await page.evaluate(() => {
+    window.bt.writes.length = 0;
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.bt.link("a").connected = false;
+    delete document.hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await page.waitForFunction(() => window.bt.writes.length > 0);
+  assert.equal(await page.evaluate(() => window.bt.attempts), attempts + 1);
+  assert.deepEqual(await written(), [["a", 0, 128, 0]]);
+  assert.equal(await grid.first().getAttribute("aria-pressed"), "true");
+  await page.reload();
+  await heading("我的快選區");
+  assert.deepEqual(errors, []);
+  console.log("C04, C05, D03–D05, E01–E02 and F01 browser checks passed");
 }
 
 (async () => {

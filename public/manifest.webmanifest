@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Fanlight Wand 通用手燈控制器",
+  "short_name": "Fanlight Wand",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#101122",
+  "theme_color": "#101122",
+  "icons": [
+    { "src": "icons/wand-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/wand-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/wand-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

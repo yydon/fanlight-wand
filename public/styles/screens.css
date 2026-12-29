@@ -159,3 +159,25 @@ input[type=text], select { min-width: 0; max-width: 100%; }
   .off-bar { padding-block: .4rem calc(.4rem + env(safe-area-inset-bottom)); }
   .off-bar button { min-height: 44px; }
 }
+
+#update, #announcement {
+  padding: 1rem; background: #23223f; color: #f4f2ff;
+  border: 1px solid #8275be; border-radius: 1rem; margin-bottom: 1rem;
+}
+#update strong { color: #82efda; }
+#update p, #announcement p { margin-block: .6rem; }
+#update .actions { margin-top: .75rem; }
+#announcement { width: min(90%, 26rem); margin: auto; }
+#announcement::backdrop { background: #070816db; }
+#announcement button { width: 100%; }
+#update-result:empty { display: none; }
+
+.home-title { flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+.home-title h1 { margin-right: auto; }
+.help-link { color: #cdc1ff; background: transparent; padding-inline: .5rem; }
+.guide { padding-left: 1.75rem; }
+.guide li { padding-left: .4rem; margin-top: 1.25rem; }
+.guide li::marker { color: #82efda; font-weight: 700; }
+.guide p, .faq p { margin: .35rem 0 0; }
+.faq details { margin-top: .5rem; border-top: 1px solid #ffffff21; }
+.faq summary { color: #cdc1ff; font-weight: 600; }

@@ -1,8 +1,10 @@
+import { showReleaseNotice, watchUpdates } from "./app/updates.js";
+import { prepareOffline } from "./app/offline.js";
 import { t, setupLanguage } from "./i18n/index.js";
 import { createSettingsRepository } from "./storage/repository.js";
 import { createSettings } from "./app/settings.js";
 import { createNavigation } from "./app/navigation.js";
-import { renderHome, renderOrder } from "./ui/home.js";
+import { renderHelp, renderHome, renderOrder } from "./ui/home.js";
 import { renderZoneEditor } from "./ui/zone-editor.js";
 import { renderDeviceList, renderDeviceEditor } from "./ui/device-list.js";
 import { createBluetoothAdapter } from "./bluetooth/adapter.js";
@@ -43,7 +45,7 @@ const adapter = createBluetoothAdapter();
 const repository = createSettingsRepository({ profileName: id => registry.getProfile(id)?.name ?? id.toUpperCase() });
 const settings = createSettings(repository);
 const deviceManager = createDevices({ repository, adapter, registry, settings });
-const navigation = createNavigation({ render: page => attempt(() => render(page)) });
+const navigation = createNavigation({ render: page => page && attempt(() => render(page)) });
 
 function attempt(action) {
   errorBox.textContent = "";
@@ -124,13 +126,24 @@ deviceManager.subscribe(({ error }) => {
   }
   try { refreshDeviceList(); } catch (cause) { errorBox.textContent = cause.message; }
 });
-window.addEventListener("pagehide", () => {
+function resumePage() {
+  if (document.hidden) return;
+  try { deviceManager.resume(); } catch (error) { errorBox.textContent = error.message; }
+}
+if (document.hidden) deviceManager.suspend();
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) deviceManager.suspend();
+  else resumePage();
+});
+document.addEventListener("freeze", () => deviceManager.suspend());
+document.addEventListener("resume", resumePage);
+window.addEventListener("focus", resumePage);
+window.addEventListener("pageshow", resumePage);
+window.addEventListener("pagehide", event => {
+  if (event.persisted) return deviceManager.suspend();
   if (session) session.leave();
   else void deviceManager.disconnectAll();
   session = null;
-});
-window.addEventListener("pageshow", event => {
-  if (event.persisted && navigation.current) attempt(() => render(navigation.current));
 });
 
 // The probe keeps one baseline per model. Only an explicit save imports it.
@@ -197,6 +210,7 @@ function render({ screen, draft }) {
     session?.leave();
     session = null;
     renderHome(root, { devices, zones }, {
+      help: () => openScreen({ type: "help" }),
       remember,
       addDevice: () => deviceAction(() => deviceManager.add()),
       canConnect: adapter.supported && !deviceManager.busy,
@@ -205,6 +219,8 @@ function render({ screen, draft }) {
       select: id => openScreen({ type: "zone", id })
     }, probeCandidates(devices));
     refreshDeviceList();
+  } else if (screen.type === "help") {
+    renderHelp(root, back);
   } else if (screen.type === "order") {
     renderOrder(root, zones, draft, actions);
   } else if (screen.type === "zone") {
@@ -249,8 +265,35 @@ history.replaceState({ depth }, "");
 setupLanguage(() => {
   renderChecks();
   if (navigation.current) attempt(() => render(navigation.current));
-  else navigation.open({ type: "home" });
 });
+
+function leaveForUpdate() {
+  if (!navigation.leaveAll()) return false;
+  if (!session) void deviceManager.disconnectAll();
+  depth = 0;
+  history.replaceState({ depth }, "");
+  navigation.open({ type: "home" });
+  return true;
+}
+
+async function start() {
+  try {
+    await showReleaseNotice();
+  } catch {
+    errorBox.textContent = t("updateError");
+  }
+  document.querySelector("main").hidden = false;
+  navigation.open({ type: "home" });
+
+  const registration = await prepareOffline();
+  const ready = !!registration;
+  const key = ready ? "ready" : "unavailable";
+  document.getElementById("offline").dataset.i18n = key;
+  showCheck("offline", ready, t(key));
+  if (ready) watchUpdates(registration, leaveForUpdate);
+}
+start();
+
 window.addEventListener("popstate", event => {
   const target = event.state?.depth ?? 0;
   if (target > depth) {

@@ -10,7 +10,7 @@ import { createConnection, ConnectionError } from "../bluetooth/connection.js";
 // until storage succeeds, even after an explicit candidate test has enabled it.
 export function createDevices({ repository, adapter, registry, settings = createSettings(repository), clock }) {
   const entries = new Map(), events = new EventTarget();
-  let busy = false, editor = null;
+  let busy = false, editor = null, suspended = false;
   let lifecycle = 0, pendingOperation = null;
   const preparing = new Set();
   const monitored = new Map(), draining = new Map();
@@ -21,6 +21,7 @@ export function createDevices({ repository, adapter, registry, settings = create
     const session = connection.getSession();
     if (!lights.has(session)) {
       const light = createController(connection, { clock });
+      if (suspended) light.suspend();
       lights.set(session, light);
       light.subscribe(({ deviceId, status }) => {
         const member = monitored.get(deviceId);
@@ -51,7 +52,7 @@ export function createDevices({ repository, adapter, registry, settings = create
   }
   function restoreMember(id, device) {
     const member = monitored.get(id);
-    if (!member) return;
+    if (!member || suspended) return;
     const verify = member.recovering
       ? connection => member.restore(controller(connection))
       : null;
@@ -68,7 +69,8 @@ export function createDevices({ repository, adapter, registry, settings = create
     entries.get(device.id)?.unsubscribe();
     const unsubscribe = connection.subscribe(state => {
       if (state.status === "disconnected" && monitored.has(device.id) && !retiring.has(connection)) {
-        restoreMember(device.id);
+        if (suspended) emit();
+        else restoreMember(device.id);
       } else emit();
     });
     const entry = { device, connection, unsubscribe };
@@ -215,6 +217,10 @@ export function createDevices({ repository, adapter, registry, settings = create
           value.confirmed = false;
         }
       },
+      checkLink() {
+        if (!closed && device.gatt?.connected === false &&
+            ["connected", "confirmation"].includes(connection.getState().status)) void retire(connection);
+      },
       get disconnected() { return connection.getState().status === "disconnected"; },
       get testing() { return testing; },
       get tested() { return tested === value.profileId; },
@@ -331,6 +337,30 @@ export function createDevices({ repository, adapter, registry, settings = create
   }
 
   return {
+    suspend() {
+      if (suspended) return;
+      suspended = true;
+      retries.suspend();
+      for (const { connection } of entries.values()) {
+        if (connection.getState().status === "connected") lights.get(connection.getSession())?.suspend();
+      }
+    },
+    resume() {
+      // Some browsers miss gattserverdisconnected while the screen is locked.
+      for (const { device, connection } of entries.values()) {
+        if (connection.getState().status !== "connected") continue;
+        if (device.gatt?.connected === false) void retire(connection);
+        else lights.get(connection.getSession())?.resume();
+      }
+      editor?.checkLink();
+      suspended = false;
+      retries.resume();
+      for (const id of monitored.keys()) {
+        if (retries.state(id)) continue;
+        const state = entries.get(id)?.connection.getState().status;
+        if (!state || state === "disconnected") restoreMember(id);
+      }
+    },
     get supported() { return adapter.supported; },
     get busy() { return busy || !!editor; },
     subscribe(listener) {

@@ -22,6 +22,16 @@ async function run(browser) {
 
   await page.goto("https://wand.test/");
   await heading("我的快選區");
+  await click("使用說明");
+  await heading("使用說明");
+  assert.equal(await page.locator(".guide li").count(), 4);
+  await page.locator(".faq summary").first().click();
+  await page.locator(".faq details[open] p").waitFor();
+  await page.locator(".language").selectOption("en");
+  await heading("User guide");
+  await click("‹ Home");
+  await heading("My groups");
+  await page.locator(".language").selectOption("zh-Hant");
   assert.equal(await stored(), null);
   await page.getByRole("button", { name: "連接第一支手燈 →" }).waitFor();
   await page.evaluate(() => localStorage.setItem("fanlight-wand.a02.QWER", "test-device"));
