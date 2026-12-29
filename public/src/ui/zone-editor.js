@@ -15,6 +15,15 @@ export function renderZoneEditor(root, field, draft, devices, actions) {
   save.type = "submit";
   const form = root.querySelector("form");
   form.querySelector(".actions").append(button(t("cancel"), actions.back), save);
+  if (creating) {
+    const count = draft.value.presets.length;
+    const label = t(count === 1 ? "presetsOne" : "presetsOther", { count });
+    const section = document.createElement("section");
+    const summary = document.createElement("p");
+    summary.textContent = label;
+    section.append(summary, button(t(count ? "editPresets" : "addPreset"), actions.presets, "manage-presets"));
+    memberArea.after(section);
+  }
   function update() {
     save.disabled = !draft.dirty || (field !== "deviceIds" && !input.value.trim()) ||
       (field !== "name" && !members.length);

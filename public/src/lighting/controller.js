@@ -66,6 +66,25 @@ export function createController(connection, { clock } = {}) {
     get target() { return target; },
     color: (hex, brightness) => set(color(hex, brightness)),
     off: () => set(off),
+    preview({ hex, brightness }, previous) {
+      const command = color(hex, brightness);
+      cancel();
+      const token = generation;
+      void writer.color(toRgb(command.hex, command.brightness), transient);
+      return {
+        pause() {
+          if (token === generation) writer.cancelPending();
+        },
+        restore() {
+          if (token === generation) void set(previous, true);
+        },
+        keep() {
+          if (token !== generation) return false;
+          target = command;
+          return true;
+        }
+      };
+    },
     async test(hex) {
       const command = color(hex);
       cancel();
@@ -105,6 +124,9 @@ export function createGroupLights() {
     get target() { return target; },
     color: (hex, brightness) => update(color(hex, brightness)),
     off: () => update(off),
+    keepPreview({ hex, brightness }) {
+      target = color(hex, brightness);
+    },
     // Keep the new channel private until it has applied the current snapshot.
     async restore(light) {
       while (true) {

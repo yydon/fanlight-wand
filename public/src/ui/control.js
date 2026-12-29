@@ -4,19 +4,31 @@ import { button } from "./home.js";
 
 export function renderControl(root, zone, session, actions) {
   root.innerHTML = `
-    <div class="bar"><h1></h1><span class="connection-count" role="status"></span></div>
-    <section><h2>${t("presets")}</h2><div class="preset-grid"></div></section>
-    <section class="members"><h2>${t("members")}</h2><div class="zone-devices"></div></section>
-    <div class="actions"></div><div class="off-bar"></div>`;
+    <h1></h1>
+    <section class="palette"><h2 tabindex="-1">${t("presets")}</h2><div class="preset-grid"></div></section>
+    <section class="members"><h2 tabindex="-1">${t("members")}</h2><div class="zone-devices"></div></section>
+    <div class="actions"></div><div class="off-bar"><div class="control-dock"></div></div>`;
   root.querySelector("h1").textContent = zone.name;
   root.prepend(button(t("back"), actions.back, "quiet"));
   const grid = root.querySelector(".preset-grid");
   if (!zone.presets.length) grid.textContent = t("none");
+  grid.after(button(t(zone.presets.length ? "editPresets" : "addPreset"), actions.presets, "manage-presets"));
   const off = button(t("allOff"), () => {
     session.off();
     highlight();
   });
-  root.querySelector(".off-bar").append(off);
+  function jump(selector) {
+    const heading = root.querySelector(selector);
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: "start" });
+  }
+  const status = button("", () => jump(".members h2"), "status-link");
+  status.innerHTML = '<span class="connection-count" role="status"></span>';
+  status.title = t("members");
+  off.className = "all-off";
+  root.querySelector(".control-dock").append(status, off);
+  const returnToColors = button(t("backToPresets"), () => jump(".palette h2"), "back-presets");
+  root.querySelector(".members h2").after(returnToColors);
   const buttons = zone.presets.map(preset => {
     const control = button("", () => {
       session.select(preset.id);

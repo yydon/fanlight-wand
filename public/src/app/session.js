@@ -47,6 +47,11 @@ export function createSession({ devices, settings, zone }) {
     get selectedId() { return selectedId; },
     get target() { return lights.target; },
     update,
+    keepPreview(preset) {
+      if (closed) return;
+      lights.keepPreview(preset);
+      selectedId = preset.id;
+    },
     select(id) {
       if (closed) return;
       const preset = zone.presets.find(item => item.id === id);

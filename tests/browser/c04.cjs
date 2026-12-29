@@ -117,6 +117,31 @@ async function run(browser) {
   await heading("我的快選區");
   assert.equal((await stored()).devices.length, 2);
   const first = () => page.getByRole("region", { name: "QWER 01", exact: true });
+  // T27: nested drafts never connect missing members or write partial HEX.
+  await page.evaluate(() => { window.bt.drop("b"); window.bt.writes.length = 0; });
+  await click("＋ 新增快選區");
+  await page.getByRole("checkbox").first().check();
+  await page.getByRole("checkbox").last().check();
+  await click("新增快速按鈕");
+  const hexField = page.getByLabel("HEX", { exact: true });
+  const level = page.getByRole("slider");
+  const written = () => page.evaluate(() => window.bt.writes.map(w => [w.id, ...w.bytes.slice(3, 6)]));
+  await hexField.fill("ff8");
+  await level.fill("50");
+  assert.deepEqual(await written(), []);
+  await hexField.fill("ff8000");
+  await page.waitForFunction(() => window.bt.writes.length === 1);
+  assert.deepEqual(await written(), [["a", 128, 64, 0]]);
+  await click("儲存");
+  await heading("新增快選區");
+  await page.waitForFunction(() => window.bt.writes.length === 2);
+  assert.deepEqual((await written())[1], ["a", 0, 255, 0]);
+  assert.deepEqual((await stored()).zones, []);
+  confirm();
+  await click("取消");
+  await heading("我的快選區");
+  await page.getByRole("region", { name: "QWER 02", exact: true }).getByRole("button", { name: "重新連線" }).click();
+  await page.getByRole("region", { name: "QWER 02", exact: true }).getByText(/已連線/).waitFor();
   // T01: identical Bluetooth names must not cause a broadcast.
   await page.evaluate(() => { window.bt.writes.length = 0; });
   await first().getByRole("button", { name: "辨識" }).click();
@@ -327,7 +352,60 @@ async function run(browser) {
   assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.bytes.slice(3, 6))),
     [[128, 64, 0], [0, 0, 0]]);
   assert.deepEqual(errors, []);
-  console.log("C04, C05 and D03–D05 browser checks passed");
+  // E01 / T20: a rejected save keeps the draft. A successful deletion
+  // clears only the highlight and a reconnect restores the original RGB.
+  await grid.first().click();
+  await page.waitForFunction(() => window.bt.writes.at(-1)?.bytes.slice(3, 6).join() === "128,64,0");
+  await click("修改快速按鈕");
+  confirm();
+  await page.getByRole("button", { name: "刪除", exact: true }).first().click();
+  await page.evaluate(() => { window.bt.failSave = true; window.bt.writes.length = 0; });
+  await click("儲存");
+  await heading("修改快速按鈕");
+  assert.equal(await page.locator(".preset-row").count(), 23);
+  assert.deepEqual(await stored(), baseline);
+  await click("儲存");
+  await heading("第一區");
+  assert.equal(await grid.count(), 23);
+  assert.equal(await page.locator(".preset-grid [aria-pressed=true]").count(), 0);
+  assert.equal(await off.getAttribute("aria-pressed"), "false");
+  assert.equal(await page.evaluate(() => window.bt.writes.length), 0);
+  await page.evaluate(() => window.bt.drop("a"));
+  await page.waitForFunction(() => window.bt.writes.length > 0);
+  assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.bytes.slice(3, 6))), [[128, 64, 0]]);
+  assert.deepEqual(errors, []);
+  // T09: preview, reject discard once, then restore the previous target.
+  const savedBeforePreview = await stored();
+  await click("修改快速按鈕");
+  await page.locator(".edit-preset").first().click();
+  await page.locator("input[type=color]").fill("#00ffff");
+  await page.waitForFunction(() => window.bt.writes.at(-1).bytes.slice(3, 6).join() === "0,128,128");
+  await level.fill("25");
+  await page.waitForFunction(() => window.bt.writes.at(-1).bytes.slice(3, 6).join() === "0,64,64");
+  await hexField.fill("0000ff");
+  await page.waitForFunction(() => window.bt.writes.at(-1).bytes.slice(3, 6).join() === "0,0,64");
+  assert.deepEqual(await stored(), savedBeforePreview);
+  page.once("dialog", dialog => dialog.dismiss());
+  await click("取消");
+  await page.waitForFunction(() => history.state.depth === 2);
+  await heading("修改快速按鈕");
+  assert.deepEqual((await written()).at(-1), ["a", 0, 0, 64]);
+  confirm();
+  await click("取消");
+  await heading("第一區");
+  await page.waitForFunction(() => window.bt.writes.at(-1).bytes.slice(3, 6).join() === "128,64,0");
+  await click("修改快速按鈕");
+  await page.locator(".edit-preset").first().click();
+  await hexField.fill("00ff00");
+  await page.waitForFunction(() => window.bt.writes.at(-1).bytes.slice(3, 6).join() === "0,128,0");
+  await click("儲存");
+  await heading("第一區");
+  assert.equal(await grid.first().getAttribute("aria-pressed"), "true");
+  await page.evaluate(() => { window.bt.writes.length = 0; window.bt.drop("a"); });
+  await page.waitForFunction(() => window.bt.writes.length > 0);
+  assert.deepEqual(await written(), [["a", 0, 128, 0]]);
+  assert.deepEqual(errors, []);
+  console.log("C04, C05, D03–D05 and E01–E02 browser checks passed");
 }
 
 (async () => {

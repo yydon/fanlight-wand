@@ -472,3 +472,30 @@ test("a writeback timeout counts once and a late result cannot change the next a
   assert.equal(a.writes.at(-1).status, "ok");
   await session.leave();
 });
+
+test("T20: deleting the selected preset keeps the active color through a D04 retry", async () => {
+  const { enter, clock, settings, a, devices } = await setup(["a"]);
+  const session = enter();
+  session.select("dim");
+  await clock.advance(1500);
+  const before = a.writes.length;
+  const edit = settings.editZone("z", "presets");
+  edit.value.pop();
+  assert.equal(session.selectedId, "dim");
+  edit.save();
+  session.update(settings.load().zones[0]);
+  assert.equal(session.selectedId, null);
+  assert.deepEqual(session.target, { kind: "color", hex: "#FF8000", brightness: 50 });
+  await clock.advance(1000);
+  assert.equal(a.writes.length, before);
+  a.connectErrors.push(networkFailure());
+  a.disconnect();
+  await clock.advance(0);
+  assert.equal(devices.state("a").status, "waiting");
+  await clock.advance(5000);
+  assert.equal(devices.state("a").status, "connected");
+  assert.equal(a.writes.length, before + 1);
+  assert.deepEqual([...a.writes.at(-1).bytes.slice(3, 6)], [128, 64, 0]);
+  assert.equal(session.selectedId, null);
+  await session.leave();
+});

@@ -11,6 +11,7 @@ export function renderDeviceList(root, devices, manager, registry, actions) {
     title.textContent = device.name;
     const summary = document.createElement("p");
     const state = manager.state(device.deviceId);
+    summary.dataset.state = state.status;
     const label = registry.getProfile(device.profileId)?.name ?? device.profileId;
     summary.textContent = label + " · " + t("deviceState_" + state.status);
     if (state.status === "waiting") summary.textContent += " · " + t("retryCountdown", state);

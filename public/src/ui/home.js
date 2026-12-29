@@ -63,6 +63,58 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
   }
 }
 
+export function orderControls(list, i, length, name, move) {
+  const up = button("↑", () => move(i, i - 1));
+  const down = button("↓", () => move(i, i + 1));
+  up.disabled = i === 0;
+  down.disabled = i === length - 1;
+  up.setAttribute("aria-label", t("up", { name }));
+  down.setAttribute("aria-label", t("down", { name }));
+  const handle = document.createElement("span");
+  handle.tabIndex = -1;
+  handle.className = "handle";
+  handle.textContent = "⠿";
+  handle.onpointerdown = event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    handle.setPointerCapture(event.pointerId);
+    let target = i, frame, x, y;
+    const footer = list.parentElement.querySelector(".actions");
+    function track() {
+      if (!handle.isConnected || !handle.hasPointerCapture(event.pointerId)) return;
+      const bottom = Math.min(innerHeight, footer.getBoundingClientRect().top);
+      const edge = Math.min(64, bottom / 4);
+      const speed = y < edge ? -1 : y > bottom - edge ? 1 : 0;
+      const before = scrollY;
+      if (speed) window.scrollBy(0, speed * 10);
+      // Hit-test at the visible list edge when the thumb covers the save bar.
+      const hit = document.elementFromPoint(x, Math.max(0, Math.min(y, bottom - 6)))?.closest(".order");
+      if (hit && list.contains(hit)) {
+        target = [...list.children].indexOf(hit);
+        list.querySelector(".target")?.classList.remove("target");
+        if (target !== i) hit.classList.add("target");
+      }
+      if (speed && scrollY !== before) frame = requestAnimationFrame(track);
+    }
+    handle.onpointermove = e => {
+      if (e.pointerId !== event.pointerId) return;
+      x = e.clientX;
+      y = e.clientY;
+      cancelAnimationFrame(frame);
+      track();
+    };
+    handle.onlostpointercapture = () => {
+      cancelAnimationFrame(frame);
+      list.querySelector(".target")?.classList.remove("target");
+      handle.onpointermove = handle.onpointerup = null;
+    };
+    handle.onpointerup = () => {
+      cancelAnimationFrame(frame);
+      move(i, target);
+    };
+  };
+  return { handle, up, down };
+}
+
 export function renderOrder(root, zones, draft, actions) {
   root.innerHTML = `<h1>${t("order")}</h1><p>${t("orderHint")}</p>
     <div class="list"></div><div class="actions"></div>`;
@@ -89,38 +141,12 @@ export function renderOrder(root, zones, draft, actions) {
       row.className = "order";
       const title = document.createElement("strong");
       title.textContent = name;
-      const up = button("↑", () => move(i, i - 1));
-      const down = button("↓", () => move(i, i + 1));
-      up.disabled = i === 0;
-      down.disabled = i === order.length - 1;
-      up.setAttribute("aria-label", t("up", { name }));
-      down.setAttribute("aria-label", t("down", { name }));
+      const { handle, up, down } = orderControls(list, i, order.length, name, move);
       const remove = button(t("delete"), () => {
         if (!window.confirm(t("deletePrompt", { name }))) return;
         order.splice(i, 1);
         draw();
       }, "danger");
-      const handle = document.createElement("span");
-      handle.tabIndex = -1;
-      handle.className = "handle";
-      handle.textContent = "⠿";
-      handle.onpointerdown = event => {
-        if (!event.isPrimary || event.button !== 0) return;
-        handle.setPointerCapture(event.pointerId);
-        let target = i;
-        handle.onpointermove = e => {
-          const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest(".order");
-          if (!hit || !list.contains(hit)) return;
-          target = [...list.children].indexOf(hit);
-          list.querySelector(".target")?.classList.remove("target");
-          if (target !== i) hit.classList.add("target");
-        };
-        handle.onlostpointercapture = () => {
-          list.querySelector(".target")?.classList.remove("target");
-          handle.onpointermove = handle.onpointerup = null;
-        };
-        handle.onpointerup = () => move(i, target);
-      };
       row.append(handle, title, up, down, remove);
       list.append(row);
     });

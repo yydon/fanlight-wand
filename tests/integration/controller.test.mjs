@@ -1,3 +1,4 @@
+import { createPreview } from "../../public/src/app/preview.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createController, createGroupLights } from "../../public/src/lighting/controller.js";
@@ -114,4 +115,78 @@ test("a delayed flash cannot enqueue stale steps after a new command or disconne
   a.device.disconnect();
   await clock.advance(2000);
   assert.equal(a.frames().length, 3);
+});
+
+function editor(sticks, ids, session) {
+  const devices = { light: id => sticks[id]?.light };
+  const preset = { id: "p", hex: "#FF0000", brightness: 100 };
+  const draft = { value: [preset] };
+  const preview = createPreview({ devices, ids, session, draft });
+  const show = (hex, brightness = 100) => {
+    Object.assign(preset, { hex, brightness });
+    preview.show(preset);
+  };
+  return { preview, show };
+}
+
+test("T09: restore each original target independently and turn off an unknown stick", async () => {
+  const clock = new FakeClock(), a = await stick(clock), b = await stick(clock, "b");
+  await a.light.color("#00FF00", 50);
+  await clock.advance(100);
+  const { preview, show } = editor({ a, b }, ["a", "b"]);
+  show("0000ff", 25);
+  await clock.advance(100);
+  show("#ff8800", 50);
+  await clock.advance(100);
+  preview.cancel();
+  await clock.advance(100);
+  assert.deepEqual(a.frames().slice(1), [[100, 0, 0, 64], [200, 128, 68, 0], [300, 0, 128, 0]]);
+  assert.deepEqual(b.frames(), [[100, 0, 0, 64], [200, 128, 68, 0], [300, ...black]]);
+});
+
+test("T27: preview excludes unselected sticks and invalid HEX cancels pending writes", async () => {
+  const clock = new FakeClock(), a = await stick(clock), b = await stick(clock, "b");
+  const { preview, show } = editor({ a, b }, ["a", "missing"]);
+  assert.equal(preview.connected, 1);
+  show("00ff");
+  await clock.advance(100);
+  assert.deepEqual(a.frames(), []);
+  show("00ff00");
+  await clock.advance(10);
+  show("0000ff");
+  show("#0");
+  await clock.advance(200);
+  assert.deepEqual(a.frames(), [[100, 0, 255, 0]]);
+  show("#0000ff", 0);
+  await clock.advance(100);
+  assert.deepEqual(a.frames().at(-1), [310, ...black]);
+  assert.deepEqual(b.frames(), []);
+  preview.cancel();
+});
+
+test("cancel during a slow preview drops the queued color, a newer action wins per stick", async () => {
+  const clock = new FakeClock(), a = await stick(clock), b = await stick(clock, "b");
+  a.device.writeMs = 200;
+  const { preview, show } = editor({ a, b }, ["a", "b"]);
+  show("#123456");
+  await clock.advance(10);
+  show("#abcdef");
+  b.light.color("#00ff00");
+  preview.cancel();
+  await clock.advance(500);
+  assert.deepEqual(a.frames(), [[0, 18, 52, 86], [200, ...black]]);
+  assert.deepEqual(b.frames(), [[0, 18, 52, 86], [80, 0, 255, 0]]);
+});
+
+test("a superseded preview cannot replace an explicit off on save", async () => {
+  const clock = new FakeClock(), a = await stick(clock);
+  const session = { keepPreview: () => assert.fail("stale preview") };
+  const { preview, show } = editor({ a }, ["a"], session);
+  show("#0000ff");
+  await clock.advance(100);
+  a.light.off();
+  preview.commit();
+  await clock.advance(200);
+  assert.equal(a.light.target.kind, "off");
+  assert.deepEqual(a.frames(), [[0, 0, 0, 255], [100, ...black]]);
 });

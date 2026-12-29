@@ -8,6 +8,8 @@ import { renderDeviceList, renderDeviceEditor } from "./ui/device-list.js";
 import { createBluetoothAdapter } from "./bluetooth/adapter.js";
 import { createRegistry } from "./bluetooth/registry.js";
 import { createSession } from "./app/session.js";
+import { createPreview } from "./app/preview.js";
+import { presetScreen, refreshPreview, renderPresetEditor } from "./ui/preset-editor.js";
 import { renderControl } from "./ui/control.js";
 import { createDevices } from "./app/devices.js";
 
@@ -75,6 +77,7 @@ const identify = id => attempt(() => deviceManager.light(id)?.identify());
 
 function refreshDeviceList() {
   const screen = navigation.current?.screen;
+  if (screen?.type === "presets") return refreshPreview(root, screen.preview);
   for (const button of root.querySelectorAll("[data-identify]")) {
     const state = deviceManager.state(button.dataset.identify);
     button.disabled = deviceManager.busy || state.status !== "connected";
@@ -158,6 +161,25 @@ function openScreen(screen, draft) {
   navigation.open(screen, draft);
 }
 
+function editPresets(draft, ids) {
+  const preview = createPreview({ devices: deviceManager, ids, session, draft });
+  const screen = presetScreen(draft);
+  screen.preview = preview;
+  openScreen(screen, {
+    value: draft.value,
+    get dirty() { return draft.dirty; },
+    save() {
+      const result = draft.save();
+      preview.commit();
+      return result;
+    },
+    discard() {
+      preview.cancel();
+      draft.discard();
+    }
+  });
+}
+
 function save() {
   attempt(() => {
     navigation.save();
@@ -194,8 +216,11 @@ function render({ screen, draft }) {
     renderControl(root, zone, session, {
       hasDevices: devices.length > 0,
       addDevice: () => deviceAction(() => deviceManager.add()),
-      back, rename: () => edit("name"), members: () => edit("deviceIds") });
+      back, rename: () => edit("name"), members: () => edit("deviceIds"),
+      presets: () => attempt(() => editPresets(settings.editZone(zone.id, "presets"), zone.deviceIds)) });
     refreshDeviceList();
+  } else if (screen.type === "presets") {
+    renderPresetEditor(root, screen, draft, actions);
   } else if (["device", "deviceName", "forget"].includes(screen.type)) {
     renderDeviceEditor(root, draft, { ...actions,
       refresh: () => render(navigation.current),
@@ -208,7 +233,9 @@ function render({ screen, draft }) {
       })
     });
   } else {
-    renderZoneEditor(root, screen.type, draft, devices, actions);
+    renderZoneEditor(root, screen.type, draft, devices, {
+      ...actions, presets: () => editPresets(draft.editField("presets"), draft.value.deviceIds)
+    });
     refreshDeviceList();
   }
   document.getElementById("checks").hidden = screen.type !== "home";
