@@ -14,7 +14,7 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
     <div class="bar home-title"><h1>${t("groups")}</h1></div>
     <div class="zones"></div>
     <section class="devices">
-      <div class="bar"><h2>${t("devices")}</h2><a href="./a02/">${t("probeLinkShort")}</a></div>
+      <div class="bar"><h2>${t("devices")}</h2><a href="./connection-test/">${t("probeLinkShort")}</a></div>
       <div class="device-toolbar"></div><div class="saved-devices"></div>
       <div class="list"></div>
     </section>`;
@@ -45,7 +45,7 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
     const connect = button(t("connectFirst"), actions.addDevice, "primary");
     connect.dataset.bluetooth = "true";
     connect.disabled = !actions.canConnect;
-    list.append(connect);
+    list.insertBefore(connect, list.querySelector(".empty"));
   }
   const devicesList = root.querySelector(".list");
   if (!devices.length && !candidates.length) {
@@ -66,16 +66,25 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
 
 export function renderHelp(root, back) {
   const steps = ["addDevice", "newGroup", "editPresets", "helpControl"];
+  const bluefy = '<a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener noreferrer">Bluefy (App Store) ↗</a>';
   const topics = ["helpConnect", "helpForget", "helpOffline"];
   root.innerHTML = `
     <h1>${t("help")}</h1>
     <ol class="guide">${steps.map(key => `
       <li><h2>${t(key)}</h2><p>${t(key + "Guide")}</p></li>`).join("")}
     </ol>
+    <section class="pwa-guide">
+      <h2>${t("helpPwa")}</h2>
+      <h3>Android · Chrome</h3>
+      <p>${t("helpPwaAndroid")}</p>
+      <h3>iPhone · Safari</h3>
+      <p>${t("helpPwaIphone")}</p>
+      <p>${t("helpPwaLaunch", { bluefy })}</p>
+    </section>
     <section class="faq">
       <h2>${t("helpFAQ")}</h2>
       ${topics.map(key => `
-        <details><summary>${t(key)}</summary><p>${t(key + "Guide")}</p></details>`).join("")}
+        <details><summary>${t(key)}</summary><p>${t(key + "Guide", { bluefy })}</p></details>`).join("")}
     </section>`;
   root.prepend(button(t("back"), back, "quiet"));
 }

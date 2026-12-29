@@ -139,7 +139,7 @@ python3 -m http.server 8443 --bind 192.168.1.20 --directory public \
 
 ## A02 手燈連線測試
 
-開啟 [本機測試頁](http://localhost:8000/a02/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。選定對應型號後手動連線，測試藍光與熄燈。離線時請直接重開同一個 `/a02/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
+開啟 [本機測試頁](http://localhost:8000/connection-test/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。選定對應型號後手動連線，測試藍光與熄燈。離線時請直接重開同一個 `/connection-test/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
 
 ### Windows Chrome 授權取回設定
 

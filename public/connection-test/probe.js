@@ -1,3 +1,4 @@
+import { addCredits } from "../src/ui/credits.js";
 import { t, setupLanguage } from "../src/i18n/index.js";
 import { choose, restore, connect, send } from "./ble.js";
 
@@ -110,6 +111,7 @@ el("clear").onclick = () => {
   }
 };
 window.addEventListener("pagehide", disconnect);
+addCredits(document.querySelector("footer"));
 setupLanguage(() => {
   render();
   for (const update of messages) update();

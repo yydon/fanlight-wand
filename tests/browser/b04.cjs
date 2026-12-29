@@ -9,7 +9,7 @@ async function run(browser) {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.route("https://wand.test/**", route => {
-    const file = new URL(route.request().url()).pathname.slice(1) || "index.html";
+    const file = new URL(route.request().url()).pathname.replace(/\/$/, "/index.html").slice(1);
     return route.fulfill({ path: path.join(__dirname, "../../public", file) });
   });
   const button = name => page.getByRole("button", { name, exact: true });
@@ -20,20 +20,64 @@ async function run(browser) {
   const box = page.getByRole("checkbox").first();
   const confirm = (accept = true) => page.once("dialog", d => accept ? d.accept() : d.dismiss());
 
+  async function checkCredits() {
+    const credits = page.locator(".credits");
+    assert.match(await credits.innerText(), /與藝人團體、其經紀公司及手燈製造商均無關聯/);
+    assert.equal(await credits.locator('p:has([data-i18n="creditsSource"]) a').count(), 3);
+    assert.deepEqual(await credits.locator("a").evaluateAll(links => links.map(link => link.href)), [
+      "https://lightstick.1yeol.fans/",
+      "https://github.com/Midknight88/The-Front-Row-Experience",
+      "https://github.com/tshih5/lightstick-control"
+    ]);
+  }
+  const bounds = () => page.locator("main").evaluate(el => {
+    const { x, width } = el.getBoundingClientRect();
+    return { x, width, overflow: document.documentElement.scrollWidth > innerWidth };
+  });
+  await page.goto("https://wand.test/");
+  await checkCredits();
+  const widths = [320, 390, 1280];
+  const home = [];
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: 812 });
+    home.push(await bounds());
+  }
+  await page.locator(".devices a").click();
+  await heading("手燈連線測試");
+  await checkCredits();
+  for (const [i, width] of widths.entries()) {
+    await page.setViewportSize({ width, height: 812 });
+    assert.deepEqual(await bounds(), { ...home[i], overflow: false });
+  }
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("https://wand.test/");
   await heading("我的快選區");
+  assert.equal(await page.locator('a[href="./connection-test/"]').count(), 2);
+  assert.equal(await page.locator("h1").evaluate(el => getComputedStyle(el).outlineStyle), "none");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(".help-link:focus-visible").evaluate(el => getComputedStyle(el).outlineStyle), "solid");
   await click("使用說明");
   await heading("使用說明");
   assert.equal(await page.locator(".guide li").count(), 4);
+  const pwa = page.locator(".pwa-guide");
+  assert.match(await pwa.innerText(), /安裝並建立捷徑/);
+  assert.match(await pwa.innerText(), /加入主畫面/);
   await page.locator(".faq summary").first().click();
   await page.locator(".faq details[open] p").waitFor();
+  const storeLinks = page.getByRole("link", { name: /Bluefy/ });
+  assert.equal(await storeLinks.count(), 2);
+  assert.equal(await storeLinks.first().getAttribute("href"), "https://apps.apple.com/app/id1492822055");
   await page.locator(".language").selectOption("en");
   await heading("User guide");
+  assert.match(await pwa.innerText(), /Add to Home Screen/);
+  assert.equal(await storeLinks.count(), 1);
   await click("‹ Home");
   await heading("My groups");
+  await heading("References and credits");
   await page.locator(".language").selectOption("zh-Hant");
   assert.equal(await stored(), null);
   await page.getByRole("button", { name: "連接第一支手燈 →" }).waitFor();
+  assert.equal(await page.locator(".zones > button + .empty h2").textContent(), "建立第一個快選區");
   await page.evaluate(() => localStorage.setItem("fanlight-wand.a02.QWER", "test-device"));
   await page.reload();
   await click("儲存");

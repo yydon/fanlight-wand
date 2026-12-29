@@ -201,7 +201,7 @@ async function run(browser) {
   await page.waitForSelector('#offline[data-ok="true"]', { state: "attached" });
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller.scriptURL), app + "sw.js");
   const expected = (await readdir(root, { recursive: true })).filter(file =>
-    file !== "sw.js" && !file.startsWith("a02/") && types[path.extname(file)]).sort();
+    file !== "sw.js" && !file.startsWith("connection-test/") && types[path.extname(file)]).sort();
   const cached = await page.evaluate(async () => {
     const key = (await caches.keys()).find(name => name.includes("/wand/:"));
     const requests = await (await caches.open(key)).keys();

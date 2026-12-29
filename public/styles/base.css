@@ -10,11 +10,12 @@ body {
   min-height: 100vh;
   min-height: 100svh;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
   background: radial-gradient(ellipse at 50% 15%, #302759, transparent 65%);
 }
 
-main { width: min(26rem, 90%); padding: 2rem 0; }
+main { width: min(37rem, 91%); margin-inline: auto; padding: 2rem 0; }
 header { text-align: center; }
 img { filter: drop-shadow(0 0 1rem #a987ff80); }
 header p { font-size: .8rem; letter-spacing: .24em; color: #cbbaff; }
@@ -33,3 +34,8 @@ a { color: #9ceadb; display: inline-block; padding-block: .6rem; }
 }
 main > .language { float: right; }
 #language-note:not(:empty) { color: #ffcb88; margin-block: .8rem; }
+
+.credits { margin-top: 1.25rem; border-top: 1px solid #393956; font-size: .875rem; }
+.credits h2 { margin: .75rem 0 .2rem; font-size: 1rem; }
+.credits p { margin: 0; color: #bebbd6; }
+.credits a { display: inline; padding: 0; overflow-wrap: anywhere; }

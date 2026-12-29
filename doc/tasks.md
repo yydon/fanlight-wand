@@ -7,7 +7,7 @@
 ## 0. 建立可測試的專案
 
 - [x] **A01 專案骨架**（無）建立 public/、tests/、ES Modules 入口與基本頁面。README 記錄本機啟動、手機 HTTPS 測試及測試指令。確認 doc/、ref/ 不在網站根目錄內。
-- [ ] **A02 平台可行性驗證**（A01）在 Android Chrome 和 iPhone Bluefy 測試選取、取回已授權裝置、重開後的 ID、兩種手燈單色寫入及離線重開。已建立[測試頁](../public/a02/index.html)及[實測紀錄表](../tests/manual/A02.md)。Android Chrome／QWER 各驗證欄位已由使用者確認通過，機型、版本、測試日期及旗標狀態待補；Android／NMIXX 與 iPhone Bluefy 兩型號仍待驗。無法取回時驗證手動路徑。
+- [ ] **A02 平台可行性驗證**（A01）在 Android Chrome 和 iPhone Bluefy 測試選取、取回已授權裝置、重開後的 ID、兩種手燈單色寫入及離線重開。已建立[測試頁](../public/connection-test/index.html)及[實測紀錄表](../tests/manual/A02.md)。Android Chrome／QWER 各驗證欄位已由使用者確認通過，機型、版本、測試日期及旗標狀態待補；Android／NMIXX 與 iPhone Bluefy 兩型號仍待驗。無法取回時驗證手動路徑。
 - [x] **A03 測試環境**（A01）建立可控制的時鐘、模擬儲存與藍牙介面。能指定連線延遲、寫入失敗及斷線，逐支記錄指令與時間。
 
 A01 完成後即可同步進行 A02、A03。若暫缺硬體，保留 A02 待驗，繼續開發資料管理與模擬控制流程。

@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { FakeClock } from "../fakes/clock.mjs";
 import { FakeBluetooth, FakeDevice } from "../fakes/bluetooth.mjs";
-import { choose, restore, connect, send } from "../../public/a02/ble.js";
+import { choose, restore, connect, send } from "../../public/connection-test/ble.js";
 
 test("restore only by exact ID, without opening chooser", async () => {
   const device = { id: "saved" };
@@ -38,7 +38,7 @@ for (const [model, method, expected] of [
 }
 
 test("offline fallback serves only the probe assets", async () => {
-  const scope = "https://example.org/site/a02/";
+  const scope = "https://example.org/site/connection-test/";
   const listeners = {};
   const files = new Map();
   const cache = {
@@ -50,7 +50,7 @@ test("offline fallback serves only the probe assets", async () => {
     },
     match: key => new Response(files.get(key))
   };
-  runInNewContext(await readFile(new URL("../../public/a02/sw.js", import.meta.url), "utf8"), {
+  runInNewContext(await readFile(new URL("../../public/connection-test/sw.js", import.meta.url), "utf8"), {
     self: { registration: { scope }, addEventListener: (type, fn) => listeners[type] = fn },
     caches: { open: async () => cache }, URL, Response, fetch: async () => { throw Error("offline"); }
   });
@@ -63,7 +63,7 @@ test("offline fallback serves only the probe assets", async () => {
     return response;
   }
   assert.match(await (await offline("./")).text(), /data-i18n="offline"/);
-  for (const path of ["probe.js", "ble.js", "../styles/base.css", "../src/i18n/index.js", "../src/i18n/en.js", "../src/i18n/zh-Hant.js"]) {
+  for (const path of ["probe.js", "ble.js", "../styles/base.css", "../src/ui/credits.js", "../src/i18n/index.js", "../src/i18n/en.js", "../src/i18n/zh-Hant.js"]) {
     assert.ok((await (await offline(path)).text()).length);
   }
   assert.equal(offline("../"), undefined);

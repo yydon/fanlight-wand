@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 body { display: block; background: radial-gradient(ellipse 56rem 34rem at 50% 0, #282149, transparent); }
-main { width: min(37rem, 91%); margin: auto; padding: 1.25rem 0 4rem; }
+main { padding: 1.25rem 0 4rem; }
 header, .bar, .actions, .order, label:has(input[type=checkbox]) {
   display: flex; align-items: center; gap: .75rem;
 }
@@ -19,7 +19,7 @@ button {
 }
 button:not(:disabled):hover { filter: brightness(1.14); }
 button:disabled { opacity: .45; cursor: default; }
-:focus-visible { outline: 2px solid #83ffdf; outline-offset: 3px; }
+:focus-visible:not(h1[tabindex="-1"]) { outline: 2px solid #83ffdf; outline-offset: 3px; }
 .primary { background: #82efda; color: #102531; padding: .85rem; }
 .quiet { background: transparent; color: #cdc1ff; padding-left: 0; margin-bottom: 1rem; }
 .danger, #error { color: #ffa8b9; }
@@ -169,7 +169,7 @@ input[type=text], select { min-width: 0; max-width: 100%; }
 #update .actions { margin-top: .75rem; }
 #announcement { width: min(90%, 26rem); margin: auto; }
 #announcement::backdrop { background: #070816db; }
-#app-version { margin-top: 1.5rem; text-align: center; }
+#app-version { display: block; margin-top: 1.5rem; text-align: center; }
 #release-notes { margin-block: 1rem; overflow-wrap: anywhere; }
 #release-notes :is(h3, h4) { margin: 1rem 0 .4rem; color: #82efda; }
 #release-notes :is(ul, ol) { padding-left: 1.4rem; margin-block: .6rem; }
