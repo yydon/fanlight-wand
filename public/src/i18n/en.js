@@ -53,6 +53,8 @@ export default {
   "helpPwaFirst": "Before you connect",
   "helpPwaLaunch": "Stay online the first time you open the site. Expand “Browser support” on Home and check that Web Bluetooth is available.\n\nFor offline use, wait until the offline cache shows “Ready”, then test reopening the site in the same browser without internet.",
   "helpFAQ": "Common questions",
+  "helpAdGuard": "Why do updates or offline caching fail when using AdGuard?",
+  "helpAdGuardGuide": "Some AdGuard filtering features may inject scripts or modify page content. This app checks the integrity of offline resources and rejects modified content, which can prevent updates or offline caching.\n\nExclude this site from AdGuard filtering, or pause filtering for this site. Stay online and reload, then open “Browser support” on Home and tap “Check for updates”. Confirm that the offline cache says “Ready”.",
   "helpConnect": "Can’t find or connect a stick?",
   "helpConnectGuide": "Open “Browser support” on Home and check Web Bluetooth. Try the HTTPS site in Chrome on Android or {bluefy} on iPhone.\n\nCheck Bluetooth permissions and pairing mode, then use “Connect manually” to select the original stick.",
   "helpFlags": "How do I use chrome://flags if Chrome can’t retrieve a saved stick?",

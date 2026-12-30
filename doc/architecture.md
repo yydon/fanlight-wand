@@ -332,6 +332,8 @@ G02 介面：`createSettings(repository, { templates = catalog })` 可注入已�
 
 ## 部署與更新
 
+首次註冊的 Worker 在 install 開始時以 `registration.active` 判斷是否已有執行中的版本。若沒有，必須等資源完整下載並通過完整性檢查後，才將已確認版本設為自身版本並清除公告標記；避免沿用取消註冊後殘留的 Cache Storage 版本紀錄而誤報更新。已有 active Worker 時不重設紀錄，保留延後更新。安裝失敗不得改寫原版本紀錄。`tests/browser/first-install.cjs` 涵蓋乾淨首次安裝、殘留紀錄、安裝失敗及後續延後／確認更新。
+
 以 HTTPS 提供 public/，開發可用 localhost。採相對資源路徑。sw.js 依版本快取完整頁面、模組、樣式與圖示，快取完整後才提供離線版本。新版本等待確認，處理完草稿後再切換及重新載入。清理舊快取時保留本機設定。藍牙操作留在前景頁面。
 
 ## 實作順序與驗收

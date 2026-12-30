@@ -77,7 +77,7 @@ export function renderHelp(root, back) {
   }).split("\n\n").map(text => `<p>${text}</p>`).join("");
   const steps = ["addDevice", "newGroup", "editPresets", "helpControl"];
   const bluefy = '<a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener noreferrer">Bluefy (App Store) ↗</a>';
-  const topics = ["helpConnect", "helpFlags", "helpForget", "helpOffline"];
+  const topics = ["helpConnect", "helpFlags", "helpForget", "helpOffline", "helpAdGuard"];
   root.innerHTML = `
     <h1>${t("help")}</h1>
     <div class="help-content">

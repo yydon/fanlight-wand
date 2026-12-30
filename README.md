@@ -114,6 +114,8 @@ QR 解碼使用 [jsQR 1.4.0](https://github.com/cozmo/jsQR)，以 esbuild 打包
 
 ### 更新應用程式
 
+首次安裝完成後會直接採用本次下載的版本，不需再手動更新同一版本。若瀏覽器已移除 Service Worker、但仍留有舊版快取紀錄，重新安裝成功後也會重設版本紀錄；已有安裝的「稍後更新」選擇仍會保留。
+
 控制手燈時收到更新提示，可選「稍後」繼續操作。即使關閉所有分頁再離線開啟，也會沿用原版。準備好後，在首頁展開「瀏覽器環境」，按「檢查更新」。
 
 請先儲存編輯內容，再選「立即更新」。若仍有草稿，可取消放棄草稿並繼續編輯。確認後，本分頁會中斷手燈連線並重新載入，已儲存的設定會保留。新版首次開啟會先顯示更新公告，按「開始使用」後才進入首頁。若尚未關閉公告就重新整理或離開，下次開啟仍會顯示。同一版本讀過後不再提示。
@@ -219,6 +221,7 @@ npm install --prefix /tmp/wand-b04 playwright
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/b04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/g03.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/g04.cjs
+NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/first-install.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/c04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/e03.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/f02.cjs
