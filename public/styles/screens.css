@@ -171,6 +171,7 @@ input[type=text], select { min-width: 0; max-width: 100%; }
 #announcement { width: min(90%, 26rem); margin: auto; }
 #announcement::backdrop { background: #070816db; }
 #app-version { display: block; margin-top: 1.5rem; text-align: center; }
+.contact { display: block; text-align: center; }
 #release-notes { margin-block: 1rem; overflow-wrap: anywhere; }
 #release-notes :is(h3, h4) { margin: 1rem 0 .4rem; color: #82efda; }
 #release-notes :is(ul, ol) { padding-left: 1.4rem; margin-block: .6rem; }
