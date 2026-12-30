@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+echo "Deployment script executed at $(date)" >> "$HOME/deployment.log"
+
 set -euo pipefail
 
 if [[ $# != 1 || -z ${1:-} || $1 == -* ]]; then
