@@ -84,6 +84,11 @@ export function renderHelp(root, back) {
     <ol class="guide">${steps.map(key => `
       <li><h2>${t(key)}</h2><p>${t(key + "Guide")}</p></li>`).join("")}
     </ol>
+    <section class="template-guide">
+      <h2>${t("fromTemplate")}</h2>
+      <p>${t("templateGuide")}</p>
+      <p>${t("templateCopyGuide")}</p>
+    </section>
     <section class="pwa-guide">
       <h2>${t("helpPwa")}</h2>
       <h3>Android · Chrome</h3>

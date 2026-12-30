@@ -22,6 +22,8 @@ export default {
   "help": "User guide",
   "templateNotFound": "Group template not found. Choose a template again.",
   "fromTemplate": "Create from template",
+  "templateGuide": "On Home, tap “Create from template”, choose QWER or NMIXX and review the preset names, hex colors and brightness. The preview does not control your lights. Tap “Use this template”, check the group name, select at least one remembered stick and save. If you have no sticks, go home to add one, then choose the template again.",
+  "templateCopyGuide": "Edit your copy freely without changing the template or other groups. Template updates never overwrite your settings. Going back from the draft asks you to discard it before returning to the original preview. Once the offline cache is ready, templates also work without internet. Switching languages does not rename drafts or saved items.",
   "backToTemplates": "‹ Back to templates",
   "useTemplate": "Use this template",
   "templatePreviewHint": "This preview does not control your lights. After copying, you can edit the presets and choose any remembered light stick.",

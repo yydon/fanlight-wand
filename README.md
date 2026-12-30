@@ -34,6 +34,14 @@
 2. 選擇「新增快選區」，填寫名稱、勾選至少一支手燈後儲存。點選快選區即可分別修改名稱和成員。
 3. 點選「管理」可拖曳把手、用箭頭排序或刪除快選區，按「儲存」後套用。取消或返回會提示是否放棄未儲存的變更。
 
+### 從範本建立快選區
+
+首頁點「從範本建立」，可預覽 QWER 的 4 個或 NMIXX 的 6 個成員配色按鈕。預覽不會連線或送色。點「使用此範本」，確認區名、至少選一支已記憶手燈後儲存；範本名稱不限制手燈型號。沒有手燈時，先回首頁新增，再重新選範本。
+
+複本可自由修改名稱、顏色、亮度與順序，不影響範本或其他快選區；日後範本更新也不改寫複本。返回時確認放棄才會回原範本預覽，取消確認則保留草稿。儲存失敗時保留內容，依錯誤提示修正重名或失效手燈後可重試。成功後回首頁，不自動控制手燈。
+
+範本支援正體中文與英文；切換語言不改寫草稿或已儲存名稱。完成離線快取後也可離線瀏覽、複製及儲存。配色為本專案的初始設定，可依實際顯色調整。
+
 ### 快速按鈕管理
 
 在新增快選區或快選區控制畫面點「新增快速按鈕」。已有按鈕時，點「修改快速按鈕」管理清單。
@@ -191,12 +199,15 @@ npm install --prefix /tmp/wand-b04 playwright
 /tmp/wand-b04/node_modules/.bin/playwright install chromium
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/b04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/g03.cjs
+NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/g04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/c04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/e03.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/f02.cjs
 ```
 
 長清單拖曳時，將把手停在畫面上緣或下緣可自動捲動。模擬尺寸與實機檢查步驟見 [E03 手機操作檢查](tests/manual/E03.md)。
+
+G04 使用真實 Service Worker 驗證雙語範本、範本更新與離線建立；為隔離本機 HTML 注入，僅在連網階段提供原始首頁 HTML，離線階段關閉伺服器並拒絕網路 HTML 請求。詳見 [G04 驗收紀錄](tests/manual/G04.md)。
 
 若已有 Chromium，可設定環境變數 `CHROMIUM_PATH` 指定執行檔。
 

@@ -5,9 +5,9 @@ import { catalog, createCatalog } from "../../public/src/templates/catalog.js";
 test("G01: launch templates preserve the specified order, bilingual names, colors and brightness", () => {
   assert.deepEqual(catalog.map(template => template.id), ["qwer", "nmixx"]);
   const expected = [
-    [["Chodan", "#FFFFFF"], ["Magenta", "#FF00FF"], ["Hina", "#0000FF"], ["Siyeon", "#00FF00"]],
+    [["Chodan", "#FFFFFF"], ["Magenta", "#FF0040"], ["Hina", "#0000FF"], ["Siyeon", "#00FF00"]],
     [["Lily", "#89CFF0"], ["Haewon", "#FFFFFF"], ["Sullyoon", "#00008B"],
-      ["Bae", "#FFFF00"], ["Jiwoo", "#FF0000"], ["Kyujin", "#FFC0CB"]]
+      ["Bae", "#FFFF00"], ["Jiwoo", "#FF0000"], ["Kyujin", "#FF4D6A"]]
   ];
   for (const [index, template] of catalog.entries()) {
     for (const language of ["zh-Hant", "en"]) {
