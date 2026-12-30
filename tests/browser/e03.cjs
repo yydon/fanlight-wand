@@ -46,6 +46,9 @@ async function run(browser, width, height, lang) {
   };
   await app.locator(".zone").first().waitFor();
   await check("home");
+  const [add, disconnect] = await app.locator(".device-toolbar button").evaluateAll(buttons =>
+    buttons.map(button => button.getBoundingClientRect().toJSON()));
+  assert.ok(disconnect.left > add.right || disconnect.top > add.bottom, "device buttons need a gap");
   await tap(".help-link");
   await tap(".faq summary");
   await check("guide");
