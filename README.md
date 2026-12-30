@@ -114,6 +114,8 @@ QR 解碼使用 [jsQR 1.4.0](https://github.com/cozmo/jsQR)，以 esbuild 打包
 
 ### 更新應用程式
 
+若偵測到 AdGuard 注入本站的腳本，本程式會暫停自動檢查及套用更新；點「檢查更新」會顯示原因。請排除本站過濾並重新載入後再試。既有離線快取會保留。偵測只依網頁中的注入腳本，無法判斷 AdGuard 是否已安裝或啟用，也無法禁止瀏覽器自身的 Service Worker 背景更新或取消已開始的下載。
+
 首次安裝完成後會直接採用本次下載的版本，不需再手動更新同一版本。若瀏覽器已移除 Service Worker、但仍留有舊版快取紀錄，重新安裝成功後也會重設版本紀錄；已有安裝的「稍後更新」選擇仍會保留。
 
 控制手燈時收到更新提示，可選「稍後」繼續操作。即使關閉所有分頁再離線開啟，也會沿用原版。準備好後，在首頁展開「瀏覽器環境」，按「檢查更新」。
@@ -222,6 +224,7 @@ NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/b04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/g03.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/g04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/first-install.cjs
+NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/adguard.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/c04.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/e03.cjs
 NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/f02.cjs

@@ -3,6 +3,7 @@ import { addCredits } from "./ui/credits.js";
 import release from "./release.js";
 import { showReleaseNotice, watchUpdates } from "./app/updates.js";
 import { prepareOffline } from "./app/offline.js";
+import { hasAdGuard } from "./app/content-filter.js";
 import { t, setupLanguage } from "./i18n/index.js";
 import { createSettingsRepository } from "./storage/repository.js";
 import { createSettings } from "./app/settings.js";
@@ -350,7 +351,7 @@ async function start() {
   const key = ready ? "ready" : "unavailable";
   document.getElementById("offline").dataset.i18n = key;
   showCheck("offline", ready, t(key));
-  if (ready) watchUpdates(registration, leaveForUpdate);
+  if (ready || hasAdGuard()) watchUpdates(registration || null, leaveForUpdate);
 }
 start();
 

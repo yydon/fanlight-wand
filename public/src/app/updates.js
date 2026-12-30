@@ -1,4 +1,5 @@
 import { t } from "../i18n/index.js";
+import { hasAdGuard } from "./content-filter.js";
 
 function request(worker, type, expected) {
   return new Promise((resolve, reject) => {
@@ -57,21 +58,33 @@ export function watchUpdates(registration, leave) {
   let offer, deferred, applying = false;
   check.hidden = false;
 
+  function blocked(showMessage = false) {
+    if (!hasAdGuard()) return false;
+    offer = null;
+    banner.hidden = true;
+    if (showMessage) result.textContent = t("adGuardUpdateBlocked");
+    return true;
+  }
+  const observer = new MutationObserver(() => blocked());
+  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["src"] });
+
   function failed() {
     document.getElementById("error").textContent = t("updateError");
   }
 
   async function inspect() {
+    if (blocked() || !registration) return;
     const worker = registration.waiting ?? registration.active;
     if (!worker || applying) return;
     const state = await request(worker, "status");
-    if (applying || worker !== (registration.waiting ?? registration.active)) return;
+    if (blocked() || applying || worker !== (registration.waiting ?? registration.active)) return;
     offer = state.version !== state.current ? { worker, version: state.version } : null;
     banner.hidden = !offer || deferred === offer.version;
     if (offer) result.textContent = "";
   }
 
   function installing() {
+    if (blocked() || !registration) return;
     const worker = registration.installing;
     if (!worker) return;
     worker.addEventListener("statechange", () => {
@@ -81,24 +94,28 @@ export function watchUpdates(registration, leave) {
   // A show may last for hours without a navigation. Background checks must
   // never surface network errors over the controls or interrupt a draft.
   function checkWhenVisible() {
+    if (blocked() || !registration) return;
     if (document.hidden || !navigator.onLine || applying || registration.installing) return;
     registration.update().catch(() => {});
   }
   window.addEventListener("online", checkWhenVisible);
   document.addEventListener("visibilitychange", checkWhenVisible);
-  registration.addEventListener("updatefound", installing);
+  registration?.addEventListener("updatefound", installing);
   installing();
   inspect().catch(failed);
 
   later.onclick = () => {
+    if (!offer) return;
     deferred = offer.version;
     banner.hidden = true;
   };
   check.onclick = async () => {
+    if (blocked(true)) return;
     check.disabled = true;
     deferred = null;
     result.textContent = t("checkingUpdate");
     try {
+      if (!registration) throw new Error(t("updateError"));
       if (!registration.installing && (!offer || navigator.onLine)) {
         try { await registration.update(); }
         catch (error) {
@@ -112,17 +129,19 @@ export function watchUpdates(registration, leave) {
         await waitForInstall(pending);
       }
       await inspect();
+      if (blocked(true)) return;
       if (applying) return;
       if (!offer) result.textContent = t("noUpdate");
       else if (!banner.hidden && check.getClientRects().length) {
         banner.scrollIntoView({ block: "center" });
       }
     } catch {
-      result.textContent = t("updateError");
+      result.textContent = t(hasAdGuard() ? "adGuardUpdateBlocked" : "updateError");
     }
     finally { check.disabled = false; }
   };
   apply.onclick = async () => {
+    if (blocked(true)) return;
     if (!offer || applying) return;
     if (offer.worker !== (registration.waiting ?? registration.active) || offer.worker.state === "redundant") {
       await inspect().catch(failed);
