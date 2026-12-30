@@ -48,7 +48,7 @@ export function renderHome(root, { zones, devices }, actions, candidates, regist
     list.insertBefore(connect, list.querySelector(".empty"));
   }
   const devicesList = root.querySelector(".list");
-  list.append(button(t("fromTemplate"), actions.templates));
+  list.append(button(t("fromTemplate"), actions.templates), button(t("qrImport"), actions.qr));
   if (!devices.length && !candidates.length) {
     devicesList.innerHTML = `<p>${t("instructions")}</p>`;
   }
@@ -90,6 +90,8 @@ export function renderHelp(root, back) {
       <h2>${t("fromTemplate")}</h2>
       <p>${t("templateGuide")}</p>
       <p>${t("templateCopyGuide")}</p>
+      <h2>${t("qrImport")}</h2>
+      <p>${t("qrGuide")}</p>
     </section>
     <section class="pwa-guide">
       <h2>${t("helpPwa")}</h2>

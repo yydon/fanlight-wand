@@ -8,6 +8,7 @@ import { createSettingsRepository } from "./storage/repository.js";
 import { createSettings } from "./app/settings.js";
 import { createNavigation } from "./app/navigation.js";
 import { renderHelp, renderHome, renderOrder } from "./ui/home.js";
+import { renderQrImport } from "./ui/qr-import.js";
 import { renderTemplatePicker } from "./ui/template-picker.js";
 import { renderZoneEditor } from "./ui/zone-editor.js";
 import { renderDeviceList, renderDeviceEditor } from "./ui/device-list.js";
@@ -139,7 +140,7 @@ function resumePage() {
 }
 if (document.hidden) deviceManager.suspend();
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) deviceManager.suspend();
+  if (document.hidden) { stopScanner?.(); deviceManager.suspend(); }
   else resumePage();
 });
 document.addEventListener("freeze", () => deviceManager.suspend());
@@ -147,6 +148,7 @@ document.addEventListener("resume", resumePage);
 window.addEventListener("focus", resumePage);
 window.addEventListener("pageshow", resumePage);
 window.addEventListener("pagehide", event => {
+  stopScanner?.();
   if (event.persisted) return deviceManager.suspend();
   if (session) session.leave();
   void deviceManager.disconnectAll();
@@ -203,14 +205,14 @@ function editPresets(draft, ids) {
 function save() {
   attempt(() => {
     const page = navigation.current;
-    const fromTemplate = page.screen.type === "new" && page.screen.templateId;
+    const imported = page.screen.type === "new" && page.screen.imported;
     try {
-      navigation.save({ toRoot: !!fromTemplate });
+      navigation.save({ toRoot: !!imported });
     } catch (error) {
-      if (fromTemplate) render(page);
+      if (imported) render(page);
       throw error;
     }
-    if (fromTemplate) {
+    if (imported) {
       const distance = depth;
       depth = 0;
       history.go(-distance);
@@ -222,7 +224,10 @@ function save() {
   });
 }
 
+let stopScanner;
 function render({ screen, draft }) {
+  stopScanner?.();
+  stopScanner = null;
   const { devices, zones } = settings.load();
   const back = () => history.back();
   const actions = { back, save, identify };
@@ -237,10 +242,19 @@ function render({ screen, draft }) {
       disconnectAll: () => attempt(() => deviceManager.disconnectAll()),
       manage: () => attempt(() => openScreen({ type: "order" }, settings.editZoneList())),
       create: () => attempt(() => openScreen({ type: "new" }, settings.newZone())),
+      qr: () => openScreen({ type: "qr" }),
       templates: () => openScreen({ type: "templates" }),
       select: id => openScreen({ type: "zone", id })
     }, probeCandidates(devices), registry);
     refreshDeviceList();
+  } else if (screen.type === "qr") {
+    stopScanner = renderQrImport(root, screen, {
+      back, hasDevices: devices.length > 0,
+      use: palette => attempt(() => {
+        const draft = settings.newZoneFromQR(palette);
+        openScreen({ type: "new", imported: true }, draft);
+      })
+    });
   } else if (screen.type === "templates" || screen.type === "template") {
     renderTemplatePicker(root, screen.id, {
       back, hasDevices: devices.length > 0,
@@ -249,7 +263,7 @@ function render({ screen, draft }) {
         if (navigation.current.screen !== screen) return;
         try {
           const draft = settings.newZoneFromTemplate(id);
-          openScreen({ type: "new", templateId: id }, draft);
+          openScreen({ type: "new", imported: true }, draft);
         } catch (error) {
           render(navigation.current);
           throw error;

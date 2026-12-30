@@ -127,10 +127,54 @@ async function run(browser) {
   await page.reload();
   await heading("我的快選區");
   assert.deepEqual(await stored(), offline);
+  await click("掃描 KING BLADE QR Code");
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("Denied", "NotAllowedError"); };
+  });
+  await click("開啟相機");
+  await page.getByText(/無法使用相機/).waitFor();
+  const image = path.resolve(__dirname, "../fixtures/kbx5.png");
+  const picker = page.locator('.qr-tools input');
+  await picker.setInputFiles(path.join(root, "icons/wand-192.png"));
+  await page.getByText(/未讀到 QR Code/).waitFor();
+  await picker.setInputFiles(image);
+  await heading("演出 Live");
+  assert.deepEqual(await page.locator(".qr-preview li").allTextContents(), ["#FF0000", "#646464", "#001EFF", "#FF0000"]);
+  assert.deepEqual(await stored(), offline);
+  await language("en");
+  await heading("演出 Live");
+  await page.evaluate(async data => {
+    const img = new Image();
+    img.src = "data:image/png;base64," + data;
+    await img.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext("2d");
+    navigator.mediaDevices.getUserMedia = async () => {
+      const stream = canvas.captureStream(10);
+      window.cameraTrack = stream.getVideoTracks()[0];
+      setTimeout(() => ctx.drawImage(img, 0, 0), 100);
+      return stream;
+    };
+  }, (await readFile(image)).toString("base64"));
+  await click("Open camera");
+  await page.waitForFunction(() => window.cameraTrack?.readyState === "ended");
+  await heading("演出 Live");
+  await click("New group");
+  assert.equal(await page.getByRole("textbox").inputValue(), "演出 Live");
+  await page.getByRole("checkbox", { name: "My light", exact: true }).check();
+  await click("Save");
+  await heading("My groups");
+  const imported = (await stored()).zones.at(-1);
+  assert.deepEqual(imported.presets.map(p => p.hex), ["#FF0000", "#646464", "#001EFF", "#FF0000"]);
+  assert.deepEqual(imported.deviceIds, ["a"]);
+  await language("zh-Hant");
+
   await click("使用說明");
   assert.match(await page.locator(".template-guide").innerText(), /範本更新/);
   assert.deepEqual(errors, []);
-  console.log("G04 passed: bilingual drafts, template update isolation, offline reopen/create/save and responsive preview");
+  console.log("G04 passed: bilingual drafts, template update isolation, offline QR image and camera import, responsive preview");
   await context.close();
 }
 

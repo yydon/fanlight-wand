@@ -84,6 +84,30 @@ export function createSettings(repository, { templates = catalog } = {}) {
     }), initiallyDirty);
   }
 
+  function fromPalette(name, presets) {
+    const saved = repository.load();
+    if (!saved.devices.length) throw new Error(t("noDevices"));
+    const draft = newZoneDraft({
+      id: crypto.randomUUID(),
+      name: availableZoneName(name, saved.zones),
+      deviceIds: [],
+      presets: presets.map(preset => ({
+        id: crypto.randomUUID(), name: preset.name,
+        hex: preset.hex, brightness: preset.brightness
+      }))
+    }, true);
+    // These live views refresh choices after validation failures without
+    // silently rewriting the user's selections or other draft fields.
+    Object.defineProperties(draft, {
+      availableDevices: { get: () => repository.load().devices },
+      invalidDeviceIds: { get: () => {
+        const ids = new Set(repository.load().devices.map(device => device.deviceId));
+        return draft.value.deviceIds.filter(id => !ids.has(id));
+      } }
+    });
+    return draft;
+  }
+
   return {
     load: () => repository.load(),
     onMembersChanged(listener) {
@@ -140,27 +164,12 @@ export function createSettings(repository, { templates = catalog } = {}) {
       const template = templates.find(item => item.id === templateId);
       if (!template) throw new Error(t("templateNotFound"));
       if (!["zh-Hant", "en"].includes(language)) throw new TypeError("Invalid template language");
-      const saved = repository.load();
-      if (!saved.devices.length) throw new Error(t("noDevices"));
-      const draft = newZoneDraft({
-        id: crypto.randomUUID(),
-        name: availableZoneName(template.name[language], saved.zones),
-        deviceIds: [],
-        presets: template.presets.map(preset => ({
-          id: crypto.randomUUID(), name: preset.name[language],
-          hex: preset.hex, brightness: preset.brightness
-        }))
-      }, true);
-      // These live views refresh choices after validation failures without
-      // silently rewriting the user's selections or other draft fields.
-      Object.defineProperties(draft, {
-        availableDevices: { get: () => repository.load().devices },
-        invalidDeviceIds: { get: () => {
-          const ids = new Set(repository.load().devices.map(device => device.deviceId));
-          return draft.value.deviceIds.filter(id => !ids.has(id));
-        } }
-      });
-      return draft;
+      return fromPalette(template.name[language], template.presets.map(preset => ({
+        ...preset, name: preset.name[language]
+      })));
+    },
+    newZoneFromQR({ name, presets }) {
+      return fromPalette(Array.from(name).slice(0, 30).join(""), presets);
     },
     editZone(id, field) {
       if (!zoneFields.includes(field)) throw new Error(t("badField"));
