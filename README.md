@@ -139,6 +139,14 @@ node scripts/cache-assets.mjs
 node scripts/cache-assets.mjs --check
 ```
 
+部署到指定目錄時，執行以下指令，將路徑換成網站根目錄。
+
+```sh
+bash scripts/deploy.sh /path/to/public_html
+```
+
+部署需要 Bash、GNU coreutils 和 OpenSSL。腳本先執行 `cache-assets.sh` 更新快取清單（不含 Node.js 版的版本資訊與範本驗證），成功後再將 `public/` 內所有檔案與子目錄直接複製到目標目錄。目標目錄不存在時會自動建立，已有的同名檔案會被覆寫，其他檔案會保留。
+
 如需以既有 SVG 重新輸出安裝圖示，先依下方瀏覽器測試步驟安裝 Playwright，執行 `NODE_PATH=/tmp/wand-b04/node_modules node scripts/render-icons.cjs` 後再更新清單。
 
 ## 本機啟動
