@@ -26,7 +26,12 @@ export function renderControl(root, zone, session, actions) {
   status.innerHTML = '<span class="connection-count" role="status"></span>';
   status.title = t("members");
   off.className = "all-off";
-  root.querySelector(".control-dock").append(status, off);
+  const next = button(t("nextColor"), () => {
+    session.nextPreset();
+    highlight();
+  }, "next-color");
+  next.disabled = !zone.presets.length;
+  root.querySelector(".control-dock").append(status, next, off);
   const returnToColors = button(t("backToPresets"), () => jump(".palette h2"), "back-presets");
   root.querySelector(".members h2").after(returnToColors);
   const buttons = zone.presets.map(preset => {

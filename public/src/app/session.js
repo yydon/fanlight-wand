@@ -5,6 +5,17 @@ export function createSession({ devices, settings, zone }) {
   const lights = createGroupLights();
   let members = new Set(), selectedId = null, closed = false;
 
+  // Keep the cycle position when All off clears the visible selection.
+  let lastPresetId = null;
+
+  function select(id) {
+    if (closed) return;
+    const preset = zone.presets.find(item => item.id === id);
+    if (!preset) return;
+    lights.color(preset.hex, preset.brightness);
+    selectedId = lastPresetId = id;
+  }
+
   function sync() {
     if (closed) return;
     const connected = new Map();
@@ -19,7 +30,7 @@ export function createSession({ devices, settings, zone }) {
     if (closed || next.id !== zone.id) return;
     const previous = members;
     members = new Set(next.deviceIds);
-    if (!next.presets.some(item => item.id === selectedId)) selectedId = null;
+    if (!next.presets.some(item => item.id === lastPresetId)) selectedId = lastPresetId = null;
     zone = next;
     sync();
     for (const id of previous) {
@@ -50,14 +61,13 @@ export function createSession({ devices, settings, zone }) {
     keepPreview(preset) {
       if (closed) return;
       lights.keepPreview(preset);
-      selectedId = preset.id;
+      selectedId = lastPresetId = preset.id;
     },
-    select(id) {
-      if (closed) return;
-      const preset = zone.presets.find(item => item.id === id);
-      if (!preset) return;
-      lights.color(preset.hex, preset.brightness);
-      selectedId = id;
+    select,
+    nextPreset() {
+      if (closed || !zone.presets.length) return;
+      const index = zone.presets.findIndex(item => item.id === lastPresetId);
+      select(zone.presets[(index + 1) % zone.presets.length].id);
     },
     off() {
       if (closed) return;

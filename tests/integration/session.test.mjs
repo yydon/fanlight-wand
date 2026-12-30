@@ -659,3 +659,32 @@ test("T14: write recovery keeps its shared retry budget during sleep", async () 
   assert.equal(a.attempts.length, 5);
   await session.leave();
 });
+
+test("cycle follows preset IDs across off, reorder and removal, and resets on entry", async () => {
+  const { enter, settings } = await setup([]);
+  const session = enter();
+  const zone = settings.load().zones[0];
+  session.nextPreset();
+  assert.equal(session.selectedId, "blue");
+  session.off();
+  assert.equal(session.selectedId, null);
+  session.nextPreset();
+  assert.deepEqual(session.target, { kind: "color", hex: "#FF8000", brightness: 50 });
+  session.select("blue");
+  const [blue, dim] = zone.presets;
+  const green = { ...blue, id: "green", hex: "#00FF00" };
+  session.update({ ...zone, presets: [dim, blue, green] });
+  session.nextPreset();
+  assert.equal(session.selectedId, "green");
+  session.update({ ...zone, presets: [] });
+  session.nextPreset();
+  assert.equal(session.selectedId, null);
+  session.update(zone);
+  session.nextPreset();
+  assert.equal(session.selectedId, "blue");
+  session.leave();
+  const fresh = enter();
+  fresh.nextPreset();
+  assert.equal(fresh.selectedId, "blue");
+  fresh.leave();
+});

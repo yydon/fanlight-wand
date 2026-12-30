@@ -123,7 +123,7 @@ html:has(.actions) { scroll-padding-bottom: calc(6rem + env(safe-area-inset-bott
 body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .off-bar { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
 .control-dock {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: .65rem;
+  display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: .5rem;
   width: min(37rem, 91%); margin: auto;
 }
 .status-link { background: #23223f; border: 1px solid #494174; font-size: .9rem; }
@@ -145,6 +145,7 @@ input[type=text], select { min-width: 0; max-width: 100%; }
 @media (max-width: 420px) {
   section { padding: .9rem; }
   .device-card { padding: .75rem; }
+  .off-bar button { min-width: 0; padding: .4rem .2rem; font-size: .875rem; line-height: 1.25; }
   .preset-grid { gap: .55rem; }
   .preset-grid button { padding: .65rem; }
   .order button { padding-inline: .3rem; }

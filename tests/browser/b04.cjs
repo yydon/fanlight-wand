@@ -254,6 +254,7 @@ async function run(browser) {
   await click("儲存");
   await heading("舞台");
   assert.ok(await button("全部熄燈").isVisible());
+  assert.ok(await button("下一色").isDisabled());
   assert.ok(await button("新增快速按鈕").isVisible());
   assert.deepEqual((await stored()).zones.at(-1).presets, []);
   assert.deepEqual(errors, []);
