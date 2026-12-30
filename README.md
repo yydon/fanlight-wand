@@ -14,13 +14,7 @@
 
 - QWER
 - NMIXX
-- KING BLADE X10 V（藍牙名稱 KBX5，模擬測試通過，實機待驗證）
-
-### KING BLADE X10 V
-
-開啟手燈的藍牙配對模式，點「新增手燈」並選取 KBX5。它與 NMIXX 共用服務及特徵值 UUID，首次新增時會依 KBX5 或 NMIXX 名稱前綴自動辨識。若無法唯一辨識，請選擇實體型號，主動測色並核對燈光後再儲存。已記憶型號會在重連時沿用。也可從「連線測試」選擇 KING BLADE X10 V，依序驗證藍光、熄燈及重新連線。
-
-依據[マロングラッセ Mk.II 的 BLE 記錄](https://marron-glaces.hatenablog.com/entry/2024/05/18/191514)及[作者範例](https://gist.github.com/marron-akanishi/ca5b955c99aff978c98246317ea85af3)，每次建立連線後送出 10 位元組的初始化指令。即時控制使用 RGB，總和超過 255 時按比例縮小，再套用亮度。白光通道保持為零，熄燈送出全零封包。未實作 A／B 記憶寫入。80 毫秒為初始送色間隔，熄燈效果、重連及手機相容性仍需實機確認。
+- KING BLADE X10 V
 
 ## 手燈管理
 
@@ -44,7 +38,7 @@
 ### 掃描 KING BLADE QR Code 建立快選區
 
 1. 先在首頁新增手燈。點「掃描 KING BLADE QR Code」，選「開啟相機」並允許相機權限，或從相簿選取完整的 QR Code 截圖。若無法開啟相機，請確認網站使用 HTTPS，或改用圖片。
-2. 預覽名稱及配色，點「新增快選區」。勾選至少一支手燈，可修改區名及快速按鈕，再按「儲存」。可搭配任何已支援的手燈。匯入不會改寫手燈 A／B 記憶。
+2. 預覽名稱及配色，點「新增快選區」。勾選至少一支手燈，可修改區名及快速按鈕，再按「儲存」。可搭配任何已支援的手燈。匯入不會改寫 KING BLADE 手燈 A／B 記憶。
 3. 掃描成功、停止掃描或離開頁面時會釋放相機。影像在本機解碼，不會上傳。完成離線快取後可離線使用。
 
 支援 [KingBladeBLE X10 V 配色格式](https://note.com/dotted_makoto/n/n7d23d45bcf9c)，首行為 `Copyright RUIFAN:KBX5`，第二行為名稱，後續每行為 `RRGGBBWWxx`，限 1～30 色。依序保留重複顏色，白光值加至 RGB 各通道並限制在 255，忽略末位元組，快速按鈕亮度初始為 100%。實體顯色可能與原手燈不同。區名最多取前 30 字，重名時自動加上序號。
@@ -53,7 +47,7 @@ QR 解碼使用 [jsQR 1.4.0](https://github.com/cozmo/jsQR)，以 esbuild 打包
 
 ### 從範本建立快選區
 
-首頁點「從範本建立」，可預覽 QWER 的 4 個或 NMIXX 的 6 個成員配色按鈕。預覽不會連線或送色。點「使用此範本」，確認區名、至少選一支已記憶手燈後儲存；範本名稱不限制手燈型號。沒有手燈時，先回首頁新增，再重新選範本。
+首頁點「從範本建立」，可預覽範本配色按鈕。預覽不會連線或送色。點「使用此範本」，確認區名、至少選一支已記憶手燈後儲存；範本名稱不限制手燈型號。沒有手燈時無法建立，先回首頁新增，再重新選範本。
 
 複本可自由修改名稱、顏色、亮度與順序，不影響範本或其他快選區；日後範本更新也不改寫複本。返回時確認放棄才會回原範本預覽，取消確認則保留草稿。儲存失敗時保留內容，依錯誤提示修正重名或失效手燈後可重試。成功後回首頁，不自動控制手燈。
 
@@ -159,15 +153,15 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory public
 
 ## 手機 HTTPS 測試
 
-- **GitHub Codespaces** 使用上述指令後，在「連接埠」面板轉送 8000，維持私人可見性。將轉送的 HTTPS 網址複製到手機，以有權限的帳號在目標瀏覽器登入。
+- 使用上述指令後，在 VS Code「連接埠」面板轉送 8000，維持私人可見性。將轉送的 HTTPS 網址複製到手機，以有權限的帳號在目標瀏覽器登入。
 - **區域網路** 使用 Python 3.14 以上版本，準備手機信任、涵蓋電腦區網 IP 的 TLS 憑證。以下例子將 IP 換成電腦實際位址，憑證及私鑰放在專案外。僅在受信任網路啟動測試服務。
 
 ```sh
-python3 -m http.server 8443 --bind 192.168.1.20 --directory public \
+python3 -m http.server 8443 --bind [IP] --directory public \
   --tls-cert "$HOME/certs/lan.pem" --tls-key "$HOME/certs/lan-key.pem"
 ```
 
-手機連上同一網路，開啟 `https://192.168.1.20:8443/`。若出現憑證警告，先修正主機名稱或信任設定。分別以 Android Chrome 和 iPhone Bluefy 確認「安全環境」已啟用，記錄 Web Bluetooth 是否可用。介面偵測無法證明藍牙已開啟或手燈能成功連線。
+手機連上同一網路，開啟 `https://[IP]:8443/`。若出現憑證警告，先修正主機名稱或信任設定。分別以 Android Chrome 和 iPhone Bluefy 確認「安全環境」已啟用，記錄 Web Bluetooth 是否可用。介面偵測無法證明藍牙已開啟或手燈能成功連線。
 
 ## 手燈連線測試
 
@@ -175,15 +169,15 @@ python3 -m http.server 8443 --bind 192.168.1.20 --directory public \
 
 ### Windows Chrome 授權取回設定
 
-本次 Windows Chrome 159.0.8154.113（正式版本，64 位元）與 QWER 實測，在開啟下列設定並重新建立測試 ID 後，已成功取回授權裝置。若操作紀錄顯示「無查詢介面，請手動選取」，可依以下步驟進行實驗功能測試：
+若操作紀錄顯示「無查詢介面，請手動選取」，可依以下步驟進行實驗功能測試：
 
 1. 在網址列開啟 `chrome://flags/#enable-experimental-web-platform-features`，將 **Experimental Web Platform features** 設為 **Enabled**。
 2. 開啟 `chrome://flags/#enable-web-bluetooth-new-permissions-backend`，若此項存在，將它設為 **Enabled**。
 3. 按 **Relaunch** 重啟 Chrome，以相同瀏覽器設定檔及完整網址開啟「連線測試」頁面，確認操作紀錄顯示「支援查詢授權裝置」。
-4. 選擇 QWER 並「手動選取」同一支手燈。若出現「ID 不同，保留原紀錄」，先記錄比對結果，再中斷連線、點「清除此型號的測試 ID」，重新手動選取，確認出現「測試 ID 已保存」。舊基準 ID 不會被自動覆蓋，保留舊 ID 可能導致授權清單無法匹配。
+4. 「手動選取」同一支手燈。若出現「ID 不同，保留原紀錄」，先記錄比對結果，再中斷連線、點「清除此型號的測試 ID」，重新手動選取，確認出現「測試 ID 已保存」。舊基準 ID 不會被自動覆蓋，保留舊 ID 可能導致授權清單無法匹配。
 5. 中斷連線後點「取回已授權手燈」；成功後，再關閉並重開同一網址測試取回。
 
-實驗旗標的可用性可能隨 Chrome 版本改變；若找不到設定或仍無查詢介面，請使用「手動選取」重連。開啟旗標後的測試應另記一輪，與預設設定的結果分開。相關介面及旗標說明見 [Web Bluetooth 實作狀態](https://github.com/whatwg/bluetooth/blob/main/implementation-status.md)。
+實驗旗標的可用性可能隨 Chrome 版本改變；若找不到設定或仍無查詢介面，請使用「手動選取」重連。相關介面及旗標說明見 [Web Bluetooth 實作狀態](https://github.com/whatwg/bluetooth/blob/main/implementation-status.md)。
 
 ### Android Chrome 授權取回設定
 
@@ -196,8 +190,6 @@ python3 -m http.server 8443 --bind 192.168.1.20 --directory public \
 5. 中斷連線後點「取回已授權手燈」，再關閉並重開相同網址確認取回與 ID 比對結果。離線重開與控制另依 [連線測試步驟](tests/manual/A02.md) 驗證。
 
 若該 Chrome 版本找不到上述旗標，或重啟後仍無查詢介面，請使用「手動選取」重連，並將授權取回記為受阻。開啟旗標後另記一輪測試，保留原設定下的結果。
-
-使用者已確認 Android Chrome／QWER 的手動選取、藍光與熄燈、授權取回、重開 ID 相同、手動重連及離線重開與控制全部通過。該輪機型、Android／Chrome 版本、測試日期及實際旗標狀態仍待補，詳見 [實測紀錄](tests/manual/A02.md)。
 
 ## 測試
 
@@ -226,7 +218,7 @@ NODE_PATH=/tmp/wand-b04/node_modules node tests/browser/f02.cjs
 
 長清單拖曳時，將把手停在畫面上緣或下緣可自動捲動。模擬尺寸與實機檢查步驟見 [E03 手機操作檢查](tests/manual/E03.md)。
 
-G04 使用真實 Service Worker 驗證雙語範本、範本更新與離線建立；為隔離本機 HTML 注入，僅在連網階段提供原始首頁 HTML，離線階段關閉伺服器並拒絕網路 HTML 請求。詳見 [G04 驗收紀錄](tests/manual/G04.md)。
+使用真實 Service Worker 驗證雙語範本、範本更新與離線建立；為隔離本機 HTML 注入，僅在連網階段提供原始首頁 HTML，離線階段關閉伺服器並拒絕網路 HTML 請求。詳見 [G04 驗收紀錄](tests/manual/G04.md)。
 
 若已有 Chromium，可設定環境變數 `CHROMIUM_PATH` 指定執行檔。
 
