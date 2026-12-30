@@ -4,7 +4,7 @@ export default {
   "creditsTitle": "參考來源與致謝",
   "creditsSource": "本軟體使用的金鑰與指令格式均為上述來源已公開的資訊。",
   "appTitle": "Fanlight Wand",
-  "appName": "發光吧，手燈君！",
+  "appName": "閃耀吧，手燈君！",
   "checks": "瀏覽器環境",
   "secure": "安全環境",
   "checking": "檢查中",
