@@ -41,7 +41,7 @@ test("remembered compatible model wins over another name match without inspectin
   assert.deepEqual(context.device.writes, []);
 });
 
-test("ambiguous models stay separate; names rank only, independent of registration order", async () => {
+test("a unique prefix selects a writable model independent of registration order", async () => {
   for (const profiles of [[qwer, twin], [twin, qwer]]) {
     const context = await setup({ profiles, name: "Other" });
     let serviceReads = 0, channelReads = 0;
@@ -49,9 +49,9 @@ test("ambiguous models stay separate; names rank only, independent of registrati
     context.adapter.getPrimaryService = (...args) => { serviceReads++; return getService(...args); };
     context.adapter.getCharacteristic = (...args) => { channelReads++; return getChannel(...args); };
     const result = await context.detect(context);
-    assert.equal(result.status, "confirmation");
-    assert.equal(result.reason, "ambiguous");
-    assert.equal(result.selected, null);
+    assert.equal(result.status, "matched");
+    assert.equal(result.reason, "namePrefix");
+    assert.equal(result.selected.profile.id, "twin");
     assert.deepEqual(result.candidates.map(c => c.profile.id), ["twin", "qwer"]);
     assert.equal(serviceReads, 1);
     assert.equal(channelReads, 1);
@@ -101,5 +101,19 @@ test("permission and transient discovery failures cannot be hidden as a unique c
       throw new DOMException("Discovery failed", name);
     };
     await assert.rejects(context.detect(context), { code });
+  }
+});
+
+test("shared service still requires confirmation for missing, unknown or overlapping prefixes and manual review", async () => {
+  for (const name of [null, "Unknown", "BLS-QWER"]) {
+    const context = await setup({ profiles: [qwer, { ...twin, discovery: qwer.discovery }], name });
+    assert.equal((await context.detect(context)).reason, "ambiguous");
+  }
+  const context = await setup({ profiles: [qwer, twin], name: "Other-01" });
+  for (const options of [{ forceConfirmation: true }, { rememberedProfileId: "removed" }]) {
+    const result = await context.detect({ ...context, ...options });
+    assert.equal(result.status, "confirmation");
+    assert.equal(result.selected, null);
+    assert.equal(result.candidates.length, 2);
   }
 });

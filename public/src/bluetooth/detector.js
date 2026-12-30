@@ -38,13 +38,15 @@ export function createDetector({ adapter, registry }) {
       if (candidate) candidates.push(candidate);
     }
     if (!candidates.length) throw new BluetoothError(hasService ? "uncontrollable" : "unsupportedDevice");
-    // Names rank candidates only; a name match never resolves an ambiguity.
+    // A prefix can distinguish writable candidates, never override a saved model.
     candidates.sort((a, b) => Number(b.nameMatches) - Number(a.nameMatches) ||
       (a.profile.id < b.profile.id ? -1 : a.profile.id > b.profile.id ? 1 : 0));
     const stale = rememberedProfileId !== null && rememberedProfileId !== undefined;
-    const matched = !forceConfirmation && !stale && candidates.length === 1;
-    return Object.freeze({ status: matched ? "matched" : "confirmation",
-      reason: forceConfirmation ? "manualReview" : stale ? "staleProfile" : matched ? "unique" : "ambiguous",
+    const uniquePrefix = candidates.filter(candidate => candidate.nameMatches).length === 1;
+    const reason = forceConfirmation ? "manualReview" : stale ? "staleProfile" :
+      candidates.length === 1 ? "unique" : uniquePrefix ? "namePrefix" : "ambiguous";
+    const matched = reason === "unique" || reason === "namePrefix";
+    return Object.freeze({ status: matched ? "matched" : "confirmation", reason,
       selected: matched ? candidates[0] : null,
       candidates: Object.freeze(candidates), rejected: Object.freeze(rejected) });
   };

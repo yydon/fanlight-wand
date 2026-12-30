@@ -1,3 +1,5 @@
+import kbx5 from "./profiles/kbx5.js";
+import kbx5Protocol from "./protocols/kbx5.js";
 import qwer from "./profiles/qwer.js";
 import nmixx from "./profiles/nmixx.js";
 import rgb8Protocol from "./protocols/rgb8.js";
@@ -51,7 +53,7 @@ function snapshot(profile, protocols) {
 
 // Build once at startup. Entries remain separate even when names/UUIDs/protocols
 // are shared. No Bluetooth operation or protocol initialization runs here.
-export function createRegistry({ profiles = [qwer, nmixx], protocols = [rgb8Protocol, nmixxProtocol] } = {}) {
+export function createRegistry({ profiles = [qwer, nmixx, kbx5], protocols = [rgb8Protocol, nmixxProtocol, kbx5Protocol] } = {}) {
   if (!Array.isArray(profiles) || !Array.isArray(protocols)) fail("invalidRegistry", "Expected arrays");
   const factories = new Map();
   for (const protocol of protocols) {
@@ -89,7 +91,7 @@ export function createRegistry({ profiles = [qwer, nmixx], protocols = [rgb8Prot
       if (!profile) fail("unknownProfile", profileId);
       const instance = factories.get(profile.protocolId)(context);
       if (!instance || typeof instance.encodeColor !== "function" ||
-          ["encodeOff", "initialize", "dispose", "readBattery"].some(key =>
+          ["limitRgb", "encodeOff", "initialize", "dispose", "readBattery"].some(key =>
             instance[key] !== undefined && typeof instance[key] !== "function")) {
         fail("invalidProtocol", profile.protocolId);
       }

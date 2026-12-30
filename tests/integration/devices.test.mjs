@@ -433,3 +433,47 @@ test("T18: an unsupported replacement is disconnected, original data stays intac
   assert.equal(other.gatt.connected, false);
   assert.deepEqual(repository.load(), before);
 });
+
+test("Unnamed KBX5 waits for an explicit test, then initializes once per connection and dims normalized RGB", async () => {
+  const { manager, bluetooth, clock, repository } = setup();
+  const uuid = "00000000-0000-1000-8000-00805f9b34fb";
+  const stick = new FakeDevice(clock, { id: "king", name: null, service: uuid, characteristic: uuid });
+  const frames = () => stick.writes.map(w => Buffer.from(w.bytes).toString("hex"));
+  bluetooth.choices.push(stick);
+  const draft = await manager.add();
+  assert.deepEqual(draft.candidates.map(p => p.id), ["kbx5", "nmixx"]);
+  draft.select("kbx5");
+  assert.deepEqual(frames(), []);
+  await draft.test("#ff0000");
+  assert.deepEqual(frames(), ["41000000000000000000", "00ff0000000000000000"]);
+  draft.value.confirmed = true;
+  draft.save();
+  assert.equal(repository.load().devices[0].profileId, "kbx5");
+  await manager.disconnectAll();
+  await manager.reconnect("king");
+  assert.equal(manager.state("king").profileId, "kbx5");
+  const light = manager.light("king");
+  await light.color("#ffffff", 100);
+  await light.color("#ffffff", 50);
+  await light.off();
+  assert.deepEqual(frames().slice(2), [
+    "41000000000000000000", "00555555000000000000", "002b2b2b000000000000", "00000000000000000000"
+  ]);
+  await manager.disconnectAll();
+});
+
+test("NMIXX and KBX5 prefixes pick the correct protocol on the shared service without a color test", async () => {
+  const uuid = "00000000-0000-1000-8000-00805f9b34fb";
+  for (const [name, id] of [["KBX5-01", "kbx5"], ["NMIXX Light Stick", "nmixx"]]) {
+    const { manager, bluetooth, clock, repository } = setup();
+    const stick = new FakeDevice(clock, { id, name, service: uuid, characteristic: uuid });
+    bluetooth.choices.push(stick);
+    const draft = await manager.add();
+    assert.equal(draft.needsConfirmation, false);
+    assert.equal(draft.value.profileId, id);
+    assert.deepEqual(stick.writes.map(w => w.bytes[0]), id === "kbx5" ? [0x41] : []);
+    draft.save();
+    assert.equal(repository.load().devices[0].profileId, id);
+    await manager.disconnectAll();
+  }
+});

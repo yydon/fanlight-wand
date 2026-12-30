@@ -9,7 +9,7 @@ export function button(label, action, className = "") {
   return node;
 }
 
-export function renderHome(root, { zones, devices }, actions, candidates) {
+export function renderHome(root, { zones, devices }, actions, candidates, registry) {
   root.innerHTML = `
     <div class="bar home-title"><h1>${t("groups")}</h1></div>
     <div class="zones"></div>
@@ -62,7 +62,7 @@ export function renderHome(root, { zones, devices }, actions, candidates) {
   for (const candidate of candidates) {
     const row = document.createElement("div");
     row.className = "bar";
-    row.append(t("record", { model: candidate.profileId.toUpperCase() }),
+    row.append(t("record", { model: registry.getProfile(candidate.profileId).name }),
       button(t("save"), () => actions.remember(candidate)));
     devicesList.append(row);
   }
@@ -79,7 +79,9 @@ export function renderHelp(root, back) {
       <ul>
         <li>QWER</li>
         <li>NMIXX</li>
+        <li>KING BLADE X10 V (KBX5)</li>
       </ul>
+      <p>${t("kbx5Hint")}</p>
     </section>
     <ol class="guide">${steps.map(key => `
       <li><h2>${t(key)}</h2><p>${t(key + "Guide")}</p></li>`).join("")}

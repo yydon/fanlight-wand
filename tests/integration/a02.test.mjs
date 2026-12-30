@@ -15,6 +15,7 @@ test("restore only by exact ID, without opening chooser", async () => {
 });
 
 for (const [model, method, expected] of [
+  ["KING BLADE X10 V", "writeValueWithResponse", ["41000000000000000000", "000000ff000000000000", "00000000000000000000"]],
   ["QWER", "writeValueWithoutResponse", ["0100000000ff0000", "0100000000000000"]],
   ["NMIXX", "writeValueWithResponse", ["847f6d09abe341f384b8de8736b40833", "ed3823c3d92e1b9d69000194db6c5244"]]
 ]) {
@@ -29,8 +30,9 @@ for (const [model, method, expected] of [
     api.choices.push(device);
     const ready = await connect(await choose(api, model), model);
     assert.deepEqual(api.requests[0].optionalServices, [device.service]);
+    if (model === "KING BLADE X10 V") assert.deepEqual(api.requests[0].filters, [{ namePrefix: "KBX5" }]);
     assert.equal(await restore(api, model), device);
-    assert.equal(device.writes.length, 0);
+    assert.equal(device.writes.length, model === "KING BLADE X10 V" ? 1 : 0);
     await send(ready, model, 255);
     await send(ready, model, 0);
     assert.deepEqual(device.writes.map(w => Buffer.from(w.bytes).toString("hex")), expected);
@@ -63,7 +65,7 @@ test("offline fallback serves only the probe assets", async () => {
     return response;
   }
   assert.match(await (await offline("./")).text(), /data-i18n="offline"/);
-  for (const path of ["probe.js", "ble.js", "../styles/base.css", "../src/ui/credits.js", "../src/i18n/index.js", "../src/i18n/en.js", "../src/i18n/zh-Hant.js"]) {
+  for (const path of ["probe.js", "ble.js", "../src/bluetooth/profiles/kbx5.js", "../src/bluetooth/protocols/kbx5.js", "../src/bluetooth/protocols/rgb.js", "../styles/base.css", "../src/ui/credits.js", "../src/i18n/index.js", "../src/i18n/en.js", "../src/i18n/zh-Hant.js"]) {
     assert.ok((await (await offline(path)).text()).length);
   }
   assert.equal(offline("../"), undefined);

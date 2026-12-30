@@ -1,7 +1,10 @@
 import { t } from "../src/i18n/index.js";
+import { startFrame, colorFrame } from "../src/bluetooth/protocols/kbx5.js";
+import kbx5 from "../src/bluetooth/profiles/kbx5.js";
 // Based on the control frames in ref/lightstick.1yeol.fans.har.
 const shared = "00000000-0000-1000-8000-00805f9b34fb";
 const profiles = {
+  [kbx5.name]: { prefix: kbx5.discovery.namePrefixes[0], service: kbx5.service, characteristic: kbx5.characteristic },
   NMIXX: { prefix: "NMIXX", service: shared, characteristic: shared },
   QWER: {
     prefix: "BLS-QWER",
@@ -13,7 +16,8 @@ const profiles = {
 export function choose(bluetooth, model) {
   const { prefix, service } = profiles[model];
   return bluetooth.requestDevice({
-    filters: [{ namePrefix: prefix }, { services: [service] }],
+    // The probe initializes KBX5 immediately, so exclude service-only NMIXX matches.
+    filters: model === kbx5.name ? [{ namePrefix: prefix }] : [{ namePrefix: prefix }, { services: [service] }],
     optionalServices: [service]
   });
 }
@@ -30,10 +34,12 @@ export async function connect(device, model) {
   const channel = await service.getCharacteristic(profile.characteristic);
   const { write, writeWithoutResponse } = channel.properties;
   if (!write && !writeWithoutResponse) throw new Error(t("notWritable"));
+  if (model === kbx5.name) await writeFrame(channel, startFrame());
   return channel;
 }
 
 async function frame(model, blue) {
+  if (model === kbx5.name) return colorFrame([0, 0, blue]);
   if (model === "QWER") return Uint8Array.of(1, 0, 0, 0, 0, blue, 0, 0);
   const bytes = Uint8Array.from("2174516473A1F5351004A13E6B716AB9".match(/../g), pair => parseInt(pair, 16));
   const key = await crypto.subtle.importKey("raw", bytes, "AES-CBC", false, ["encrypt"]);
@@ -43,7 +49,10 @@ async function frame(model, blue) {
 }
 
 export async function send(channel, model, blue) {
-  const data = await frame(model, blue);
+  return writeFrame(channel, await frame(model, blue));
+}
+
+async function writeFrame(channel, data) {
   if (channel.properties.write && channel.writeValueWithResponse) {
     return channel.writeValueWithResponse(data);
   }

@@ -4,7 +4,6 @@ import { createWriter } from "./writer.js";
 const idle = Object.freeze({ kind: "idle" });
 const off = Object.freeze({ kind: "off" });
 const transient = { force: true, repeat: false };
-const white = toRgb("#FFFFFF", 50);
 
 function color(hex, brightness = 100) {
   return Object.freeze({ kind: "color", hex: normalizeHex(hex), brightness: validateBrightness(brightness) });
@@ -13,6 +12,9 @@ function color(hex, brightness = 100) {
 // One controller per live connection. Temporary flashes never replace the target.
 export function createController(connection, { clock } = {}) {
   const writer = createWriter(connection, { clock });
+  const { limitRgb } = connection.getSession().protocol;
+  const rgb = (hex, brightness) => toRgb(hex, brightness, limitRgb);
+  const white = rgb("#FFFFFF", 50);
   const timers = clock ?? globalThis;
   let target = idle, generation = 0, timer = null;
   let temporary = false, suspended = false, restoreOnResume = false;
@@ -33,7 +35,7 @@ export function createController(connection, { clock } = {}) {
 
   function apply(force) {
     return target.kind === "color"
-      ? writer.color(toRgb(target.hex, target.brightness), { force })
+      ? writer.color(rgb(target.hex, target.brightness), { force })
       : writer.off({ force });
   }
 
@@ -90,7 +92,7 @@ export function createController(connection, { clock } = {}) {
       cancel();
       const token = generation;
       temporary = true;
-      void writer.color(toRgb(command.hex, command.brightness), transient);
+      void writer.color(rgb(command.hex, command.brightness), transient);
       return {
         pause() {
           if (token === generation) writer.cancelPending();
@@ -110,7 +112,7 @@ export function createController(connection, { clock } = {}) {
       const command = color(hex);
       cancel();
       const token = generation;
-      const result = await writer.color(toRgb(command.hex), transient);
+      const result = await writer.color(rgb(command.hex), transient);
       if (token === generation && result.status === "written") target = command;
       return result;
     },

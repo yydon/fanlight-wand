@@ -155,10 +155,10 @@ window.addEventListener("pagehide", event => {
 
 // The probe keeps one baseline per model. Only an explicit save imports it.
 function probeCandidates(devices) {
-  return ["QWER", "NMIXX"].flatMap(model => {
+  return registry.listProfiles().flatMap(({ id, name: model }) => {
     const deviceId = localStorage.getItem("fanlight-wand.a02." + model);
     if (!deviceId || devices.some(device => device.deviceId === deviceId)) return [];
-    return [{ deviceId, profileId: model.toLowerCase() }];
+    return [{ deviceId, profileId: id }];
   });
 }
 
@@ -239,7 +239,7 @@ function render({ screen, draft }) {
       create: () => attempt(() => openScreen({ type: "new" }, settings.newZone())),
       templates: () => openScreen({ type: "templates" }),
       select: id => openScreen({ type: "zone", id })
-    }, probeCandidates(devices));
+    }, probeCandidates(devices), registry);
     refreshDeviceList();
   } else if (screen.type === "templates" || screen.type === "template") {
     renderTemplatePicker(root, screen.id, {

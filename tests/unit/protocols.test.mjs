@@ -43,9 +43,9 @@ test("NMIXX RGB placement matches independent standard-library encryption of com
   }
 });
 
-test("both protocols reject invalid RGB and return independent buffers", async () => {
+test("all built-in protocols reject invalid RGB and return independent buffers", async () => {
   const registry = createRegistry();
-  for (const id of ["qwer", "nmixx"]) {
+  for (const { id } of registry.listProfiles()) {
     const a = registry.createProtocol(id), b = registry.createProtocol(id);
     assert.notEqual(a, b);
     for (const rgb of [null, [], [0, 0], [0, 0, 0, 0], [256, 0, 0], [-1, 0, 0],
@@ -86,4 +86,12 @@ test("NMIXX caches keys per instance, snapshots concurrent colors, and retries i
   await registry.createProtocol("nmixx", { crypto }).encodeOff();
   assert.equal(imports, 3);
   await assert.rejects(registry.createProtocol("nmixx", { crypto: null }).encodeOff(), /Web Crypto/);
+});
+
+test("KBX5 preserves low RGB values and limits bright mixes before dimming", async () => {
+  const protocol = createRegistry().createProtocol("kbx5");
+  assert.equal(hex(await protocol.encodeColor([18, 52, 86])), "00123456000000000000");
+  assert.equal(hex(await protocol.encodeColor([0, 255, 0])), "0000ff00000000000000");
+  assert.deepEqual(protocol.limitRgb([255, 255, 0]), [128, 127, 0]);
+  assert.deepEqual(toRgb("#FFFFFF", 0, protocol.limitRgb), [0, 0, 0]);
 });

@@ -14,7 +14,7 @@ async function run(browser) {
     const location = path.join(__dirname, "../../public", file);
     if (file === "src/bluetooth/registry.js") {
       // Simulate two models sharing name/UUID but using different packet formats.
-      const source = (await readFile(location, "utf8")).replace("profiles = [qwer, nmixx]",
+      const source = (await readFile(location, "utf8")).replace("profiles = [qwer, nmixx, kbx5]",
         'profiles = [qwer, { ...qwer, id: "qwer-alt", name: "QWER Alt", protocolId: "nmixx" }]');
       return route.fulfill({ body: source, contentType: "text/javascript" });
     }

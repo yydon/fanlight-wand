@@ -23,11 +23,12 @@ async function run(browser) {
   async function checkCredits() {
     const credits = page.locator(".credits");
     assert.match(await credits.innerText(), /與藝人團體、其經紀公司及手燈製造商均無關聯/);
-    assert.equal(await credits.locator('p:has([data-i18n="creditsSource"]) a').count(), 3);
+    assert.equal(await credits.locator('p:has([data-i18n="creditsSource"]) a').count(), 4);
     assert.deepEqual(await credits.locator("a").evaluateAll(links => links.map(link => link.href)), [
       "https://lightstick.1yeol.fans/",
       "https://github.com/Midknight88/The-Front-Row-Experience",
-      "https://github.com/tshih5/lightstick-control"
+      "https://github.com/tshih5/lightstick-control",
+      "https://marron-glaces.hatenablog.com/entry/2024/05/18/191514"
     ]);
   }
   const bounds = () => page.locator("main").evaluate(el => {
@@ -44,6 +45,7 @@ async function run(browser) {
   }
   await page.locator(".devices a").click();
   await heading("手燈連線測試");
+  await page.locator("#model").selectOption("KING BLADE X10 V");
   await checkCredits();
   for (const [i, width] of widths.entries()) {
     await page.setViewportSize({ width, height: 812 });
@@ -58,6 +60,7 @@ async function run(browser) {
   assert.equal(await page.locator(".help-link:focus-visible").evaluate(el => getComputedStyle(el).outlineStyle), "solid");
   await click("使用說明");
   await heading("使用說明");
+  await page.getByText("KING BLADE X10 V (KBX5)", { exact: true }).waitFor();
   assert.equal(await page.locator(".guide li").count(), 4);
   const pwa = page.locator(".pwa-guide");
   assert.match(await pwa.innerText(), /安裝並建立捷徑/);

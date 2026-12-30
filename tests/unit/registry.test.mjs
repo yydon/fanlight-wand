@@ -10,9 +10,9 @@ const copy = () => structuredClone(qwer);
 test("built-ins expose stable IDs and OR discovery filters with all services authorized", () => {
   const registry = createRegistry();
   assert.deepEqual(registry.listProfiles().map(p => [p.id, p.name, p.protocolId]),
-    [["qwer", "QWER", "rgb8"], ["nmixx", "NMIXX", "nmixx"]]);
+    [["qwer", "QWER", "rgb8"], ["nmixx", "NMIXX", "nmixx"], ["kbx5", "KING BLADE X10 V", "kbx5"]]);
   assert.deepEqual(registry.requestOptions(), {
-    filters: [{ namePrefix: "BLS-QWER" }, { namePrefix: "NMIXX" },
+    filters: [{ namePrefix: "BLS-QWER" }, { namePrefix: "NMIXX" }, { namePrefix: "KBX5" },
       { services: [qwer.service] }, { services: [nmixx.service] }],
     optionalServices: [qwer.service, nmixx.service]
   });

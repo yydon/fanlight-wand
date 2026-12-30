@@ -44,10 +44,12 @@ fanlight-wand/
 │           ├── registry.js     註冊型號、協定，彙整搜尋條件
 │           ├── profiles/
 │           │   ├── qwer.js     QWER 搜尋條件、UUID 與寫入策略
-│           │   └── nmixx.js    NMIXX 搜尋條件、UUID 與寫入策略
+│           │   ├── nmixx.js    NMIXX 搜尋條件、UUID 與寫入策略
+│           │   └── kbx5.js     KING BLADE X10 V 搜尋條件、UUID 與寫入策略
 │           └── protocols/
 │               ├── rgb8.js     可共用的 8 位元組 RGB 格式
-│               └── nmixx.js    NMIXX 封包處理
+│               ├── nmixx.js    NMIXX 封包處理
+│               └── kbx5.js     KING BLADE X10 V 初始化與即時顏色封包
 ├── tests/
 │   ├── unit/                   純函式、資料驗證及狀態轉換
 │   ├── integration/            跨模組操作情境
@@ -87,7 +89,7 @@ flowchart TD
 
 ## 多型號支援
 
-首版只註冊 QWER、NMIXX。實體手燈以 deviceId 區分，型號與版本以 profileId 區分，封包實作以 protocolId 區分。多個型號可以共用協定，同一品牌的不同版本也可使用不同協定。
+目前註冊 QWER、NMIXX、KING BLADE X10 V。實體手燈以 deviceId 區分，型號與版本以 profileId 區分，封包實作以 protocolId 區分。多個型號可以共用協定，同一品牌的不同版本也可使用不同協定。
 
 | 層次 | 負責內容 | 擴充方式 |
 | --- | --- | --- |
@@ -135,12 +137,12 @@ flowchart TD
 ```
 
 - registry 啟動時拒絕重複 ID、未註冊的協定及無效的寫入參數。合併各型號的搜尋條件與需授權的服務，讓共用 UUID 的型號都能參與辨識。
-- detector 先檢查已記憶的 profileId 是否仍有效，再比對服務、可寫特徵值與裝置名稱。名稱用於候選排序，不能以註冊順序決定型號。無服務、無可寫特徵值及多候選分別處理。需要使用者確認時暫停自動重試與正常寫入，僅允許使用者主動測試所選候選。
+- detector 先檢查已記憶的 profileId 是否仍有效，再比對服務、可寫特徵值與裝置名稱。名稱前綴可區分多個候選，不能以註冊順序決定型號。無服務、無可寫特徵值及多候選分別處理。需要使用者確認時暫停自動重試與正常寫入，僅允許使用者主動測試所選候選。
 - 修正型號前取消舊寫入與延遲操作，測試期間使用獨立的暫時設定。取消則還原原設定，儲存成功才切換正式協定。型號修正沿用 deviceId，與替換實體手燈的單區操作分開。
 
 ### C02 註冊表與內建協定
 
-`createRegistry({ profiles, protocols })` 預設註冊 QWER、NMIXX；傳入陣列會取代對應預設清單，供擴充型號與模擬測試使用。Protocol 註冊項目為 `{ id, create(context) }`，每次呼叫 factory 必須回傳獨立實例。
+`createRegistry({ profiles, protocols })` 預設註冊 QWER、NMIXX、KING BLADE X10 V。傳入陣列會取代對應預設清單，供擴充型號與模擬測試使用。Protocol 註冊項目為 `{ id, create(context) }`，每次呼叫 factory 必須回傳獨立實例。
 
 | 介面 | 契約 |
 | --- | --- |
@@ -151,15 +153,17 @@ flowchart TD
 
 註冊時拒絕重複型號／協定 ID、未知協定、不完整 UUID、空搜尋條件及無效寫入設定，以 `RegistryError.code` 區分原因。型號 ID 使用小寫英數及分隔用的 `-`、`_`。寫入時間為整數毫秒，上限 2,147,483,647；minIntervalMs 可為零，repeatIntervalMs 為 null 或大於零且不小於最小間隔，writeTimeoutMs 若提供則須大於零。空註冊表可建立，但無法產生搜尋參數。
 
-內建 rgb8 與 nmixx 的 encodeColor 接受 domain/color.js 產生的 `[r, g, b]` 或三位元組 Uint8Array，非同步回傳新的 Uint8Array；encodeOff 編碼黑色，不再次套用亮度。NMIXX 沿用 A02 的 Web Crypto AES-CBC 封包處理，每個實例延後匯入並保存自己的金鑰，僅輸出裝置所需的前 16 位元組。內建協定不持有通道，無須 initialize 或 dispose。
+內建 rgb8 與 nmixx 的 encodeColor 接受 domain/color.js 產生的 `[r, g, b]` 或三位元組 Uint8Array，非同步回傳新的 Uint8Array；encodeOff 編碼黑色，不再次套用亮度。NMIXX 沿用 A02 的 Web Crypto AES-CBC 封包處理，每個實例延後匯入並保存自己的金鑰，僅輸出裝置所需的前 16 位元組。這兩種協定不持有通道，無須 initialize 或 dispose。
 
-QWER 與 NMIXX 初始設定皆為 auto、80 毫秒、停用去重與定期重送。80 毫秒是初始排程值，尚非兩種硬體的已驗證最小間隔。封包測試涵蓋 A02 已有藍光與熄燈向量、RGB 欄位、亮度換算及傳輸整合；其他顏色的實體效果仍須實機驗證。A02 保留獨立協定實作作為比對基準，正式流程由後續 C03 串接。
+KING BLADE X10 V 的型號與協定 ID 都是 `kbx5`。裝置名稱前綴為 KBX5，與 NMIXX 共用服務及特徵值 UUID，首次新增可由唯一符合的名稱前綴辨識。每次啟用該協定時透過 initialize 送出 0x41 加九個零。連線測試頁選擇此型號時僅依名稱前綴搜尋，與主程式共用封包函式。控制器在套用亮度前呼叫協定選用的 limitRgb，按比例限制 RGB 總和為 255 以內。即時封包只有第 2～4 位元組指定 RGB，不送出記憶寫入指令。
+
+三種型號初始設定皆為 auto、80 毫秒、停用去重與定期重送。80 毫秒是初始排程值，尚非三種硬體的已驗證最小間隔。封包測試涵蓋 A02 已有藍光與熄燈向量、RGB 欄位、亮度換算及傳輸整合；其他顏色的實體效果仍須實機驗證。連線測試頁保留 QWER 及 NMIXX 的獨立協定實作作為比對基準。
 
 ### C03 辨識與基本連線
 
-`createDetector({ adapter, registry })` 回傳非同步 `detect({ device, server, rememberedProfileId })`。先驗證記憶型號的服務、特徵值與寫入模式；仍有效時直接沿用。沒有記憶型號時，唯一候選自動採用；多候選或記憶型號已刪除／不相符時回傳 `confirmation`，即使替代候選只有一個也不靜默換型號。裝置名稱只用於候選排序，名稱不同不排除符合 GATT 的型號。
+`createDetector({ adapter, registry })` 回傳非同步 `detect({ device, server, rememberedProfileId })`。先驗證記憶型號的服務、特徵值與寫入模式；仍有效時直接沿用。首次辨識時優先採用唯一符合 GATT 的型號。若有多個候選，只有一個型號符合名稱前綴時才自動選用。名稱缺失、無符合或有多個符合的前綴時，保留所有 GATT 候選並要求確認。手動修正或記憶型號失效時一律要求確認。
 
-辨識結果包含 `status`、`reason`、`selected`、`candidates` 與 `rejected`。原因為 remembered、unique、ambiguous 或 staleProfile；rejected 記錄各型號不相符的原因。共用服務與特徵值只探索一次；權限或暫時性探索錯誤會向上回報，避免將未完成的候選清單誤判為唯一候選。探索不建立協定或試送封包。完全沒有候選時，區分不支援的手燈與無法控制。
+辨識結果包含 `status`、`reason`、`selected`、`candidates` 與 `rejected`。原因為 remembered、unique、namePrefix、ambiguous、manualReview 或 staleProfile；rejected 記錄各型號不相符的原因。共用服務與特徵值只探索一次；權限或暫時性探索錯誤會向上回報，避免將未完成的候選清單誤判為唯一候選。探索不建立協定或試送封包。完全沒有候選時，區分不支援的手燈與無法控制。
 
 `createConnection({ device, adapter, registry, rememberedProfileId, protocolContext })` 管理一支已選取或已取回的裝置。應用層須以 device.id 共用此實例，不對同一裝置建立多個擁有者。
 
