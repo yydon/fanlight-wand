@@ -169,7 +169,7 @@ python3 -m http.server 8443 --bind 192.168.1.20 --directory public \
 
 手機連上同一網路，開啟 `https://192.168.1.20:8443/`。若出現憑證警告，先修正主機名稱或信任設定。分別以 Android Chrome 和 iPhone Bluefy 確認「安全環境」已啟用，記錄 Web Bluetooth 是否可用。介面偵測無法證明藍牙已開啟或手燈能成功連線。
 
-## A02 手燈連線測試
+## 手燈連線測試
 
 開啟 [本機測試頁](http://localhost:8000/connection-test/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。選定對應型號後手動連線，測試藍光與熄燈。離線時請直接重開同一個 `/connection-test/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
 

@@ -3,7 +3,7 @@ import { t } from "../i18n/index.js";
 function request(worker, type, expected) {
   return new Promise((resolve, reject) => {
     const { port1, port2 } = new MessageChannel();
-    const timeout = setTimeout(() => finish(null), 8000);
+    const timeout = setTimeout(() => finish(null), type === "apply" ? 30000 : 8000);
     function finish(value) {
       clearTimeout(timeout);
       port1.close();
@@ -15,10 +15,10 @@ function request(worker, type, expected) {
   });
 }
 
-function activate(worker, version) {
-  if (worker.state === "activated") return Promise.resolve();
+// update() can resolve while the worker is still downloading its assets.
+function waitForInstall(worker) {
   return new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => finish(false), 10000);
+    const timeout = setTimeout(() => finish(false), 60000);
     function finish(ok) {
       clearTimeout(timeout);
       worker.removeEventListener("statechange", changed);
@@ -26,11 +26,10 @@ function activate(worker, version) {
       else reject(new Error(t("updateError")));
     }
     function changed() {
-      if (worker.state === "activated") finish(true);
-      if (worker.state === "redundant") finish(false);
+      if (worker.state !== "installing") finish(worker.state !== "redundant");
     }
     worker.addEventListener("statechange", changed);
-    worker.postMessage({ type: "activate", expected: version });
+    changed();
   });
 }
 
@@ -98,22 +97,45 @@ export function watchUpdates(registration, leave) {
   check.onclick = async () => {
     check.disabled = true;
     deferred = null;
-    result.textContent = "";
+    result.textContent = t("checkingUpdate");
     try {
-      if (!offer) await registration.update();
+      if (!registration.installing && (!offer || navigator.onLine)) {
+        try { await registration.update(); }
+        catch (error) {
+          // An already downloaded release remains usable without the server.
+          if (!offer) throw error;
+        }
+      }
+      const pending = registration.installing;
+      if (pending) {
+        result.textContent = t("downloadingUpdate");
+        await waitForInstall(pending);
+      }
       await inspect();
-      if (offer) banner.scrollIntoView({ block: "center" });
-      else if (!registration.installing) result.textContent = t("noUpdate");
-    } catch { failed(); }
+      if (applying) return;
+      if (!offer) result.textContent = t("noUpdate");
+      else if (!banner.hidden && check.getClientRects().length) {
+        banner.scrollIntoView({ block: "center" });
+      }
+    } catch {
+      result.textContent = t("updateError");
+    }
     finally { check.disabled = false; }
   };
   apply.onclick = async () => {
-    if (!offer || applying || !leave()) return;
+    if (!offer || applying) return;
+    if (offer.worker !== (registration.waiting ?? registration.active) || offer.worker.state === "redundant") {
+      await inspect().catch(failed);
+      return;
+    }
+    if (!leave()) return;
     applying = true;
     main.inert = true;
+    apply.textContent = t("applyingUpdate");
     const { worker, version } = offer;
     try {
-      await activate(worker, version);
+      // Both workers serve the approved cache. Commit through the worker
+      // that downloaded it without blocking on Chrome's activation lifecycle.
       const state = await request(worker, "apply", version);
       if (state.current !== version) throw new Error(t("updateError"));
       // Only the tab whose user confirmed the update may reload.
@@ -121,7 +143,9 @@ export function watchUpdates(registration, leave) {
     } catch {
       applying = false;
       main.inert = false;
-      failed();
+      apply.textContent = t("applyUpdate");
+      document.getElementById("error").textContent = t("applyError");
+      await inspect().catch(() => {});
     }
   };
 }

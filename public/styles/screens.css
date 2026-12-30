@@ -189,9 +189,20 @@ input[type=text], select { min-width: 0; max-width: 100%; }
 .invalid-member { overflow-wrap: anywhere; }
 .guide { padding-left: 1.75rem; }
 .guide li { padding-left: .4rem; margin-top: 1.25rem; }
+.help-content p { margin: 0; line-height: 1.7; }
+.help-content p + p { margin-top: .8rem; }
+.help-content h2 { margin: 0 0 .6rem; }
+.help-content h3 { margin: 1.25rem 0 .5rem; font-size: 1rem; }
+.help-content ul { margin: 0 0 1rem; padding-left: 1.4rem; }
+.help-content ul li + li { margin-top: .35rem; }
+.help-content p a { display: inline; padding: 0; }
 .guide li::marker { color: #82efda; font-weight: 700; }
-.guide p, .faq p { margin: .35rem 0 0; }
+.faq details[open] { padding-bottom: .75rem; }
 .faq details { margin-top: .5rem; border-top: 1px solid #ffffff21; }
+.faq code {
+  display: block; margin-top: .5rem; padding: .6rem; border-radius: .5rem;
+  background: #101122; color: #82efda; overflow-wrap: anywhere; user-select: all;
+}
 .faq summary { color: #cdc1ff; font-weight: 600; }
 
 .qr-tools { display: grid; gap: .75rem; }

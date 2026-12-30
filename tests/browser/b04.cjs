@@ -61,18 +61,32 @@ async function run(browser) {
   await click("使用說明");
   await heading("使用說明");
   await page.getByText("KING BLADE X10 V (KBX5)", { exact: true }).waitFor();
+  assert.equal(await page.locator(".help-content > section:first-child p").count(), 0);
   assert.equal(await page.locator(".guide li").count(), 4);
   const pwa = page.locator(".pwa-guide");
   assert.match(await pwa.innerText(), /安裝並建立捷徑/);
-  assert.match(await pwa.innerText(), /加入主畫面/);
+  assert.equal(await pwa.locator("h3").first().innerText(), "iPhone · Bluefy");
+  assert.match(await pwa.innerText(), /請用 Bluefy 連接與控制手燈/);
   await page.locator(".faq summary").first().click();
-  await page.locator(".faq details[open] p").waitFor();
+  assert.equal(await page.locator(".faq details[open] p").count(), 2);
+  assert.ok(await page.locator(".help-content p + p").evaluateAll(nodes =>
+    nodes.length > 10 && nodes.every(node => parseFloat(getComputedStyle(node).marginTop) > 0)));
+  const flags = page.locator(".faq details").filter({ hasText: "chrome://flags" });
+  await flags.locator("summary").click();
+  assert.deepEqual(await flags.locator("code").allTextContents(), [
+    "chrome://flags/#enable-experimental-web-platform-features",
+    "chrome://flags/#enable-web-bluetooth-new-permissions-backend"
+  ]);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   const storeLinks = page.getByRole("link", { name: /Bluefy/ });
   assert.equal(await storeLinks.count(), 2);
   assert.equal(await storeLinks.first().getAttribute("href"), "https://apps.apple.com/app/id1492822055");
   await page.locator(".language").selectOption("en");
   await heading("User guide");
-  assert.match(await pwa.innerText(), /Add to Home Screen/);
+  await flags.locator("summary").click();
+  assert.match(await flags.innerText(), /Relaunch/);
+  assert.match(await pwa.innerText(), /Use Bluefy to connect/);
+  assert.match(await pwa.innerText(), /Add to Home screen/);
   assert.equal(await storeLinks.count(), 1);
   await click("‹ Home");
   await heading("My groups");

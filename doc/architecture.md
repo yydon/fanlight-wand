@@ -259,7 +259,7 @@ KING BLADE X10 V 的型號與協定 ID 都是 `kbx5`。裝置名稱前綴為 KBX
 
 - app/updates.js 監聽新版本，在恢復連線或回到分頁時檢查更新。選「稍後」會收起提示，首頁可手動重新檢查。
 - 最後一個分頁關閉後，瀏覽器可能自動啟用新 Worker。sw.js 在獨立的 Cache Storage 中依 scope 記錄使用者已確認的版本及公告狀態。新 Worker 仍從已確認的快取回應請求，並保留待更新版本。
-- 使用者選「立即更新」後，透過 navigation.leaveAll() 確認是否放棄草稿。取消會保留編輯畫面。確認後結束控制並暫停操作，透過 MessageChannel 要求 Worker 啟用及套用指定版本。
+- 使用者選「立即更新」後，透過 navigation.leaveAll() 確認是否放棄草稿。取消會保留編輯畫面。確認後結束控制並暫停操作，透過 MessageChannel 要求已下載指定版本的 Worker 套用快取。若有缺檔，先依原始 SHA-256 校驗值補齊。現有 Worker 每次讀取已確認的版本，重新載入時即可使用新版，不必等新 Worker 啟用。
 - Worker 核對版本和資源完整性後切換快取，清除同一 scope 的舊版。只有提出更新的分頁會重新載入。啟動時由 showReleaseNotice() 向目前控制頁面的 Worker 查詢公告狀態。若有未讀公告，關閉公告並回報版本後才顯示首頁。若查詢失敗，仍可進入首頁，保留 localStorage 中的設定。
 
 ## 三種資料的生命週期

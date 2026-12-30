@@ -14,12 +14,15 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   const [, base, ...parts] = url.pathname.split("/");
   const file = parts.join("/") || "index.html";
-  if (!["wand", "broken", "update", "defer"].includes(base) || !types[path.extname(file)] ||
+  if (!["wand", "broken", "update", "defer", "manual"].includes(base) || !types[path.extname(file)] ||
       (base === "broken" && file === "icons/wand-512.png")) {
     res.writeHead(404).end();
     return;
   }
   try {
+    if (base === "manual" && upgraded.has(base) && file === "src/release.js") {
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
     let data = await readFile(path.join(root, file));
     if (upgraded.has(base) && ["src/release.js", "sw.js"].includes(file)) {
       const notes = '<h3>New features</h3><ul><li><strong onclick="bad()">Offline</strong></li></ul>' +
@@ -32,6 +35,10 @@ const server = createServer(async (req, res) => {
       data = file === "src/release.js" ? release : data.toString()
         .replace(/const version = "[^"]+";/, 'const version = "second-release";')
         .replace(/"src\/release.js": "sha256-[^"]+"/, '"src/release.js": "sha256-' + hash + '"');
+    }
+    // Hold the replacement worker in waiting state throughout the manual test.
+    if (base === "manual" && upgraded.has(base) && file === "sw.js") {
+      data = data.toString().replaceAll("self.skipWaiting()", "Promise.resolve()");
     }
     res.writeHead(200, { "Content-Type": types[path.extname(file)], "Cache-Control": "no-store" });
     res.end(data);
@@ -238,7 +245,7 @@ async function run(browser) {
   assert.equal(await offline.locator("h1").textContent(), "My groups");
   await click(offline, "User guide");
   await offline.locator(".faq summary").last().click();
-  assert.match(await offline.locator(".faq details[open] p").innerText(), /Bluetooth/);
+  assert.match(await offline.locator(".faq details[open]").innerText(), /Bluetooth/);
   await offline.goBack();
   await offline.locator(".zone").first().waitFor();
   assert.equal(await offline.evaluate(key => localStorage.getItem(key), key), saved);
@@ -280,6 +287,37 @@ async function run(browser) {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
     await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+    const page = await browser.newPage({ viewport: { width: 375, height: 600 } });
+    page.setDefaultTimeout(20000);
+    await page.goto("http://127.0.0.1:" + server.address().port + "/manual/");
+    await page.locator("#checks summary").click();
+    const check = page.locator("#check-update");
+    await check.waitFor();
+    upgraded.add("manual");
+    await check.click();
+    await page.getByText(/正在下載新版/).waitFor();
+    assert.ok(await check.isDisabled());
+    await page.waitForFunction(() => !document.querySelector("#check-update").disabled);
+    const apply = page.locator("#apply-update");
+    await apply.waitFor();
+    assert.ok(await apply.evaluate(el => el.getBoundingClientRect().top >= 0 &&
+      el.getBoundingClientRect().bottom <= innerHeight));
+    // A missing file must not leave this installed worker permanently unusable.
+    await page.evaluate(async () => {
+      const name = (await caches.keys()).find(key => key.endsWith("/manual/:second-release"));
+      const cache = await caches.open(name);
+      if (!await cache.delete("./src/main.js")) throw Error("Missing test asset");
+    });
+    await apply.click();
+    await page.waitForFunction(() => document.querySelector("#announcement").open ||
+      document.querySelector("#error").textContent.length > 0);
+    assert.equal(await page.locator("#error").textContent(), "");
+    await page.locator("#announcement[open]").waitFor();
+    assert.equal(await page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistration()).waiting?.state), "installed");
+    assert.equal(await page.locator("#announcement small").innerText(), "v9.8.7 · 2030-01-02");
+    await page.close();
+    console.log("Manual update repairs missing assets and reloads even before worker activation");
     await updateTest(browser, false);
     await updateTest(browser, true);
     await run(browser);

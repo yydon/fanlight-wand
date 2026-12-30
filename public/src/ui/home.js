@@ -69,43 +69,53 @@ export function renderHome(root, { zones, devices }, actions, candidates, regist
 }
 
 export function renderHelp(root, back) {
+  const flag = id => `<code>chrome://flags/#${id}</code>`;
+  const paragraphs = key => t(key, {
+    bluefy,
+    experimental: flag("enable-experimental-web-platform-features"),
+    permissions: flag("enable-web-bluetooth-new-permissions-backend")
+  }).split("\n\n").map(text => `<p>${text}</p>`).join("");
   const steps = ["addDevice", "newGroup", "editPresets", "helpControl"];
   const bluefy = '<a href="https://apps.apple.com/app/id1492822055" target="_blank" rel="noopener noreferrer">Bluefy (App Store) ↗</a>';
-  const topics = ["helpConnect", "helpForget", "helpOffline"];
+  const topics = ["helpConnect", "helpFlags", "helpForget", "helpOffline"];
   root.innerHTML = `
     <h1>${t("help")}</h1>
-    <section>
-      <h2>${t("helpSupportedModels")}</h2>
-      <ul>
-        <li>QWER</li>
-        <li>NMIXX</li>
-        <li>KING BLADE X10 V (KBX5)</li>
-      </ul>
-      <p>${t("kbx5Hint")}</p>
-    </section>
-    <ol class="guide">${steps.map(key => `
-      <li><h2>${t(key)}</h2><p>${t(key + "Guide")}</p></li>`).join("")}
-    </ol>
-    <section class="template-guide">
-      <h2>${t("fromTemplate")}</h2>
-      <p>${t("templateGuide")}</p>
-      <p>${t("templateCopyGuide")}</p>
-      <h2>${t("qrImport")}</h2>
-      <p>${t("qrGuide")}</p>
-    </section>
-    <section class="pwa-guide">
-      <h2>${t("helpPwa")}</h2>
-      <h3>Android · Chrome</h3>
-      <p>${t("helpPwaAndroid")}</p>
-      <h3>iPhone · Safari</h3>
-      <p>${t("helpPwaIphone")}</p>
-      <p>${t("helpPwaLaunch", { bluefy })}</p>
-    </section>
-    <section class="faq">
-      <h2>${t("helpFAQ")}</h2>
-      ${topics.map(key => `
-        <details><summary>${t(key)}</summary><p>${t(key + "Guide", { bluefy })}</p></details>`).join("")}
-    </section>`;
+    <div class="help-content">
+      <section>
+        <h2>${t("helpSupportedModels")}</h2>
+        <ul>
+          <li>QWER</li>
+          <li>NMIXX</li>
+          <li>KING BLADE X10 V (KBX5)</li>
+        </ul>
+      </section>
+      <section class="pwa-guide">
+        <h2>${t("helpPwa")}</h2>
+        <h3>iPhone · Bluefy</h3>
+        ${paragraphs("helpPwaIphone")}
+        <h3>Android · Chrome</h3>
+        ${paragraphs("helpPwaAndroid")}
+        <h3>${t("helpPwaFirst")}</h3>
+        ${paragraphs("helpPwaLaunch")}
+      </section>
+      <ol class="guide">${steps.map(key => `
+        <li><h2>${t(key)}</h2>${paragraphs(key + "Guide")}</li>`).join("")}
+      </ol>
+      <section class="template-guide">
+        <h2>${t("fromTemplate")}</h2>
+        ${paragraphs("templateGuide")}
+        ${paragraphs("templateCopyGuide")}
+      </section>
+      <section>
+        <h2>${t("qrImport")}</h2>
+        ${paragraphs("qrGuide")}
+      </section>
+      <section class="faq">
+        <h2>${t("helpFAQ")}</h2>
+        ${topics.map(key => `
+          <details><summary>${t(key)}</summary>${paragraphs(key + "Guide")}</details>`).join("")}
+      </section>
+    </div>`;
   root.prepend(button(t("back"), back, "quiet"));
 }
 
