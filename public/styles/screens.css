@@ -61,7 +61,11 @@ a.primary { text-align: center; font-weight: 600; text-decoration: none; border-
 header span, header .language { margin-left: 0; }
 @media (max-width: 540px) { header span { display: none; } }
 .device-card { padding: 1rem; border: 1px solid #494174; border-radius: 1rem; }
-.device-card h3, .device-card p { margin: 0 0 .7rem; }
+.device-heading, .control-heading { display: flex; align-items: center; gap: .25rem; }
+.device-heading { margin-bottom: .7rem; }
+.device-heading h3, .control-heading :is(h1, h2) { min-width: 0; margin: 0 .25rem 0 0; }
+.device-heading button, .control-heading button { display: grid; place-items: center; flex: 0 0 44px; padding: 0; }
+.device-card p { margin: 0 0 .7rem; }
 .device-toolbar, .device-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .device-actions button { flex: 1 1 auto; }
 section select { display: block; width: 100%; margin-top: .5rem; min-height: 44px; }

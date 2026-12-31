@@ -112,6 +112,9 @@ async function run(browser) {
   await page.locator(".zone").first().click();
   await page.getByText("尚未設定快速按鈕").waitFor();
   assert.ok(await button("辨識").isDisabled());
+  const icons = page.locator(".control-heading :is(h1, h2) + button");
+  assert.deepEqual(await icons.allTextContents(), ["", ""]);
+  assert.equal(await icons.locator("svg").count(), 2);
   await click("修改手燈");
   assert.ok(await page.locator("[data-identify]").first().isDisabled());
   await box.uncheck();

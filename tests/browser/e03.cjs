@@ -55,10 +55,10 @@ async function run(browser, width, height, lang) {
   await tap(".quiet");
   await app.locator(".zone").first().waitFor();
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), "dark");
-  const homeActions = await app.locator(".device-card").first().locator("button").allTextContents();
+  const homeCard = app.locator(".device-card").first();
   const en = lang === "en";
   for (const action of en ? ["Rename", "Forget light stick", "Connect manually"] : ["修改名稱", "忘記手燈", "手動連線"]) {
-    assert.ok(homeActions.includes(action));
+    assert.ok(await homeCard.getByRole("button", { name: action, exact: true }).isVisible());
   }
   await tap(".zone");
   await app.locator(".zone-devices .device-card").last().waitFor();
@@ -94,7 +94,8 @@ async function run(browser, width, height, lang) {
   await tap(".back-presets");
   assert.ok(await app.locator(".palette h2").evaluate(el => el.getBoundingClientRect().top < innerHeight / 2));
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-  const manage = app.locator(".actions button").last();
+  const manage = app.locator(".members h2 + button");
+  await manage.scrollIntoViewIfNeeded();
   assert.ok(await manage.evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector(".off-bar").getBoundingClientRect().top));
   await manage.tap();
   await app.locator("[data-identify]").first().waitFor();

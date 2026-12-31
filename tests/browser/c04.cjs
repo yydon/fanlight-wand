@@ -153,6 +153,9 @@ async function run(browser) {
     ["a", 128, 128, 128], ["a", 0, 0, 0], ["a", 128, 128, 128],
     ["a", 0, 0, 0], ["a", 128, 128, 128], ["a", 0, 0, 0], ["a", 0, 255, 0]
   ]);
+  const icons = first().locator(".device-heading h3 ~ button");
+  assert.deepEqual(await icons.allTextContents(), ["", "", ""]);
+  assert.equal(await icons.locator("svg").count(), 3);
   await first().getByRole("button", { name: "修改名稱" }).click();
   await page.getByRole("textbox").fill("qwer 02");
   await click("儲存");

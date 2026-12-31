@@ -9,6 +9,21 @@ export function button(label, action, className = "") {
   return node;
 }
 
+const iconPaths = {
+  pencil: "M4 16 17 3a2.83 2.83 0 0 1 4 4L8 20l-5 1z M15 5l4 4",
+  trash: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7",
+  wrench: "M21 5.5 17 9l-3-3 3.5-4a6 6 0 0 0-7.4 7.6L3 16.7a3 3 0 0 0 4.3 4.3l7.1-7.1A6 6 0 0 0 21 5.5Z",
+};
+
+export function iconButton(icon, label, action) {
+  const control = button("", action);
+  control.setAttribute("aria-label", label);
+  control.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"
+    fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+    stroke-linejoin="round"><path d="${iconPaths[icon]}"/></svg>`;
+  return control;
+}
+
 export function renderHome(root, { zones, devices }, actions, candidates, registry) {
   root.innerHTML = `
     <div class="bar home-title"><h1>${t("groups")}</h1></div>

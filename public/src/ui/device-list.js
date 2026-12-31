@@ -1,5 +1,5 @@
 import { t } from "../i18n/index.js";
-import { button } from "./home.js";
+import { button, iconButton } from "./home.js";
 
 export function renderDeviceList(root, devices, manager, registry, actions) {
   root.replaceChildren();
@@ -9,6 +9,9 @@ export function renderDeviceList(root, devices, manager, registry, actions) {
     row.setAttribute("aria-label", device.name);
     const title = document.createElement("h3");
     title.textContent = device.name;
+    const heading = document.createElement("div");
+    heading.className = "device-heading";
+    heading.append(title);
     const summary = document.createElement("p");
     const state = manager.state(device.deviceId);
     summary.dataset.state = state.status;
@@ -38,11 +41,14 @@ export function renderDeviceList(root, devices, manager, registry, actions) {
       add("deviceManual", () => actions.manual(device.deviceId), true);
     }
     if (actions.rename) {
-      add("rename", () => actions.rename(device.deviceId));
-      add("correctModel", () => actions.correct(device.deviceId), true);
-      add("forgetDevice", () => actions.forget(device));
+      const rename = iconButton("pencil", t("rename"), () => actions.rename(device.deviceId));
+      const forget = iconButton("trash", t("forgetDevice"), () => actions.forget(device));
+      const correct = iconButton("wrench", t("correctModel"), () => actions.correct(device.deviceId));
+      rename.disabled = forget.disabled = manager.busy;
+      correct.disabled = manager.busy || !manager.supported || state.status === "connecting";
+      heading.append(rename, forget, correct);
     }
-    row.append(title, summary, controls);
+    row.append(heading, summary, controls);
     root.append(row);
   }
 }

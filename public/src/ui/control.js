@@ -1,13 +1,13 @@
 import { t } from "../i18n/index.js";
 import { presetLabel } from "../domain/rules.js";
-import { button } from "./home.js";
+import { button, iconButton } from "./home.js";
 
 export function renderControl(root, zone, session, actions) {
   root.innerHTML = `
-    <h1></h1>
+    <div class="control-heading"><h1></h1></div>
     <section class="palette"><h2 tabindex="-1">${t("presets")}</h2><div class="preset-grid"></div></section>
-    <section class="members"><h2 tabindex="-1">${t("members")}</h2><div class="zone-devices"></div></section>
-    <div class="actions"></div><div class="off-bar"><div class="control-dock"></div></div>`;
+    <section class="members"><div class="control-heading"><h2 tabindex="-1">${t("members")}</h2></div><div class="zone-devices"></div></section>
+    <div class="off-bar"><div class="control-dock"></div></div>`;
   root.querySelector("h1").textContent = zone.name;
   root.prepend(button(t("back"), actions.back, "quiet"));
   const grid = root.querySelector(".preset-grid");
@@ -33,7 +33,7 @@ export function renderControl(root, zone, session, actions) {
   next.disabled = !zone.presets.length;
   root.querySelector(".control-dock").append(status, next, off);
   const returnToColors = button(t("backToPresets"), () => jump(".palette h2"), "back-presets");
-  root.querySelector(".members h2").after(returnToColors);
+  root.querySelector(".members .control-heading").after(returnToColors);
   const buttons = zone.presets.map(preset => {
     const control = button("", () => {
       session.select(preset.id);
@@ -54,8 +54,7 @@ export function renderControl(root, zone, session, actions) {
   }
   highlight();
 
-  const controls = root.querySelector(".actions");
-  controls.append(button(t("rename"), actions.rename));
+  root.querySelector("h1").after(iconButton("pencil", t("rename"), actions.rename));
   if (!zone.deviceIds.length) {
     const section = root.querySelector(".members");
     const hint = document.createElement("p");
@@ -67,5 +66,5 @@ export function renderControl(root, zone, session, actions) {
       section.append(add);
     }
   }
-  if (actions.hasDevices) controls.append(button(t("editMembers"), actions.members));
+  if (actions.hasDevices) root.querySelector(".members h2").after(iconButton("wrench", t("editMembers"), actions.members));
 }
