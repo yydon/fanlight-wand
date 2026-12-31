@@ -143,7 +143,13 @@ node scripts/cache-assets.mjs
 node scripts/cache-assets.mjs --check
 ```
 
-執行以下指令，部署到固定目錄 `$HOME/sites/fanlight-wand`。
+部署前請建立 `scripts/deployment.env`，設定目標目錄的絕對路徑。此檔由 Bash 載入，已列入 `.gitignore`。例如：
+
+```bash
+TARGET="$HOME/sites/fanlight-wand"
+```
+
+確認目標目錄內的檔案都可以刪除後，執行以下指令。
 
 ```sh
 bash scripts/deploy.sh

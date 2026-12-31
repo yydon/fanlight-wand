@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${HOME:?HOME must be set}"
-echo "Deployment script executed at $(date)" >> "$HOME/deployment.log"
+echo "[Fanlight] Deployment script executed at $(date)" >> "$HOME/deployment.log"
 
 if [[ $# != 0 ]]; then
   echo "Usage: bash scripts/deploy.sh" >&2
@@ -10,11 +10,19 @@ fi
 
 scripts=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 source_dir=$(realpath "$scripts/../public")
-target="$(realpath -- "$HOME")/sites/fanlight-wand"
-if [[ $target == "$source_dir" || $target == "$source_dir/"* || $source_dir == "$target/"* ]]; then
-  set -euo pipefail
-: "${HOME:?HOME must be set}"
-echo "Deployment directory must not overlap public/." >&2
+unset TARGET
+source "$scripts/deployment.env"
+if [[ ${TARGET:-} != /* ]]; then
+  echo "Set TARGET to an absolute path in scripts/deployment.env." >&2
+  exit 1
+fi
+
+target=$(realpath -ms -- "$TARGET")
+home=$(realpath -- "$HOME")
+if [[ $target == / || $home == "$target" || $home == "$target/"* ||
+      $source_dir == "$target" || $source_dir == "$target/"* || $target == "$source_dir/"* ||
+      $target == "$scripts" || $target == "$scripts/"* || $target == "${scripts%/*}/.git" || $target == "${scripts%/*}/.git/"* ]]; then
+  echo "Unsafe deployment directory: $target" >&2
   exit 1
 fi
 
