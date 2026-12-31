@@ -17,6 +17,7 @@ export function createController(connection, { clock } = {}) {
   const white = rgb("#FFFFFF", 50);
   const timers = clock ?? globalThis;
   let target = idle, generation = 0, timer = null;
+  let pendingHint = true;
   let temporary = false, suspended = false, restoreOnResume = false;
   const unsubscribe = connection.subscribe(state => {
     if (state.status !== "connected") {
@@ -116,8 +117,13 @@ export function createController(connection, { clock } = {}) {
       if (token === generation && result.status === "written") target = command;
       return result;
     },
-    sync(command, first) {
-      if (first && command.kind !== "off") {
+    skipConnectionHint() { pendingHint = false; },
+    sync(command = idle, automatic = false) {
+      const first = pendingHint;
+      pendingHint = false;
+      // An existing connection can still be finishing its home hint.
+      if (!first && command.kind === "idle" && temporary && !automatic) return;
+      if (first && !automatic && command.kind !== "off") {
         target = command;
         flash(2);
       } else {
@@ -130,9 +136,9 @@ export function createController(connection, { clock } = {}) {
   };
 }
 
-// One instance per visit. A new controller for a known ID means a reconnect.
+// One instance per visit. The connection owns its hint across visits.
 export function createGroupLights() {
-  const seen = new Set(), active = new Map(), restored = new WeakMap();
+  const active = new Map(), restored = new WeakMap();
   let target = idle;
 
   function update(command) {
@@ -154,7 +160,7 @@ export function createGroupLights() {
     async restore(light) {
       while (true) {
         const command = target;
-        const result = await light.sync(command, false);
+        const result = await light.sync(command, true);
         if (result.status !== "written") return false;
         if (command === target) {
           restored.set(light, command);
@@ -172,15 +178,13 @@ export function createGroupLights() {
       for (const [id, light] of connected) {
         if (active.get(id) === light) continue;
         active.set(id, light);
-        if (restored.get(light) !== target) light.sync(target, !seen.has(id));
+        if (restored.get(light) !== target) light.sync(target);
         restored.delete(light);
-        seen.add(id);
       }
     },
     leave() {
       for (const light of active.values()) light.cancel();
       active.clear();
-      seen.clear();
       target = idle;
     }
   };

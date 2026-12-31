@@ -54,6 +54,7 @@ test("T05: two first-connection pulses per ID, no replay on refresh or reconnect
   assert.equal(group.target.kind, "idle");
   a.device.disconnect();
   const next = await stick(clock);
+  next.light.skipConnectionHint();
   members.set("a", next.light);
   group.reconcile(members);
   await clock.advance(1500);
@@ -97,7 +98,7 @@ test("preselection survives the first hint, explicit off skips it, leave resets 
   await clock.advance(100);
   group.leave();
   await clock.advance(2000);
-  assert.deepEqual(a.frames().slice(6), [[2700, ...white]]);
+  assert.deepEqual(a.frames().slice(6), [[2700, ...black]]);
 });
 
 test("a delayed flash cannot enqueue stale steps after a new command or disconnect", async () => {

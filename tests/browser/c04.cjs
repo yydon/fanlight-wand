@@ -119,6 +119,7 @@ async function run(browser) {
   await heading("我的快選區");
   assert.equal((await stored()).devices.length, 2);
   const first = () => page.getByRole("region", { name: "QWER 01", exact: true });
+  await page.waitForFunction(() => window.bt.writes.filter(w => w.id === "a").length >= 6);
   // T27: nested drafts never connect missing members or write partial HEX.
   await page.evaluate(() => { window.bt.drop("b"); window.bt.writes.length = 0; });
   await click("＋ 新增快選區");
@@ -137,21 +138,25 @@ async function run(browser) {
   await click("儲存");
   await heading("新增快選區");
   await page.waitForFunction(() => window.bt.writes.length === 2);
-  assert.deepEqual((await written())[1], ["a", 0, 255, 0]);
+  assert.deepEqual((await written())[1], ["a", 0, 0, 0]);
   assert.deepEqual((await stored()).zones, []);
   confirm();
   await click("取消");
   await heading("我的快選區");
   await page.getByRole("region", { name: "QWER 02", exact: true }).getByRole("button", { name: "重新連線" }).click();
   await page.getByRole("region", { name: "QWER 02", exact: true }).getByText(/已連線/).waitFor();
+  await page.waitForFunction(() => window.bt.writes.filter(w => w.id === "b").length >= 4);
+  assert.deepEqual((await written()).filter(w => w[0] === "b"), [
+    ["b", 128, 128, 128], ["b", 0, 0, 0], ["b", 128, 128, 128], ["b", 0, 0, 0]
+  ]);
   // T01: identical Bluetooth names must not cause a broadcast.
   await page.evaluate(() => { window.bt.writes.length = 0; });
   await first().getByRole("button", { name: "辨識" }).click();
-  await page.waitForFunction(() => window.bt.writes.length >= 7);
+  await page.waitForFunction(() => window.bt.writes.length >= 6);
   const flashes = await page.evaluate(() => window.bt.writes.map(w => [w.id, ...w.bytes.slice(3, 6)]));
   assert.deepEqual(flashes, [
     ["a", 128, 128, 128], ["a", 0, 0, 0], ["a", 128, 128, 128],
-    ["a", 0, 0, 0], ["a", 128, 128, 128], ["a", 0, 0, 0], ["a", 0, 255, 0]
+    ["a", 0, 0, 0], ["a", 128, 128, 128], ["a", 0, 0, 0]
   ]);
   const icons = first().locator(".device-heading h3 ~ button");
   assert.deepEqual(await icons.allTextContents(), ["", "", ""]);
@@ -216,12 +221,13 @@ async function run(browser) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.deepEqual(errors, []);
   await page.screenshot({ path: path.join(require("node:os").tmpdir(), "fanlight-c04-mobile.png"), fullPage: true });
-  // T05: a retained connection receives two flashes on entry.
+  // T05: a retained connection does not replay the home hint.
+  await page.waitForTimeout(1300);
   await page.evaluate(() => { window.bt.writes.length = 0; });
   await page.locator(".zone").first().click();
   await heading("第一區");
-  await page.waitForFunction(() => window.bt.writes.length >= 4);
-  assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.id)), ["a", "a", "a", "a"]);
+  await page.waitForTimeout(1300);
+  assert.ok((await written()).length <= 1);
   // C05: a manual choice belongs only to the open group.
   await pick("a");
   await click("手動連線");
@@ -336,8 +342,11 @@ async function run(browser) {
   await page.getByText(/請檢查手燈電源及距離/).waitFor({ timeout: 13000 });
   await click("重新連線");
   await page.getByText("已連線 1 / 1").waitFor();
-  await page.waitForFunction(() => window.bt.writes.length > 0);
-  assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.bytes.slice(3, 6))), [[128, 64, 0]]);
+  await page.waitForFunction(() => window.bt.writes.length >= 5);
+  assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.bytes.slice(3, 6))), [
+    [128, 128, 128], [0, 0, 0], [128, 128, 128], [0, 0, 0], [128, 64, 0]
+  ]);
+  await page.evaluate(() => { window.bt.writes.length = 0; });
   assert.deepEqual(errors, []);
   // D05: two silent failures, then four failed writebacks and a manual recovery.
   await page.evaluate(() => { window.bt.writeFailures = 7; });
@@ -355,7 +364,7 @@ async function run(browser) {
   await click("重新連線");
   await page.getByText("已連線 1 / 1").waitFor();
   assert.deepEqual(await page.evaluate(() => window.bt.writes.map(w => w.bytes.slice(3, 6))),
-    [[128, 64, 0], [0, 0, 0]]);
+    [[0, 0, 0]]);
   assert.deepEqual(errors, []);
   // E01 / T20: a rejected save keeps the draft. A successful deletion
   // clears only the highlight and a reconnect restores the original RGB.

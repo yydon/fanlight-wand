@@ -93,7 +93,7 @@ test("T28: ambiguous devices send only the selected protocol on explicit test an
   await manager.disconnectAll();
   assert.equal((await manager.reconnect("a")).reused, true);
   assert.equal(manager.state("a").profileId, "qwer");
-  assert.equal(device.writes.length, 2);
+  assert.deepEqual([...device.writes[2].bytes], [1, 128, 128, 128]);
   await manager.disconnectAll();
 });
 
@@ -104,7 +104,7 @@ test("T29: correction cancellation restores the original model and connection ac
   const before = repository.load();
   const draft = await manager.correct("a");
   assert.equal(draft.candidates.length, 2); // Even a valid remembered model can be corrected.
-  assert.equal(device.writes.length, 0);
+  assert.deepEqual([...device.writes[0].bytes], [1, 128, 128, 128]);
   draft.select("alternate");
   await draft.test("#FF0000");
   draft.value.confirmed = true;
@@ -112,7 +112,7 @@ test("T29: correction cancellation restores the original model and connection ac
   assert.deepEqual(repository.load(), before);
   assert.equal(manager.state("a").status, "connected");
   assert.equal(manager.state("a").profileId, "qwer");
-  assert.equal(device.writes.length, 1);
+  assert.equal(device.writes.length, 2);
   await manager.disconnectAll();
 });
 
@@ -163,7 +163,7 @@ test("forget disconnects only after successful save; failed storage keeps the re
   await manager.forget("a");
   assert.equal(device.gatt.connected, false);
   assert.equal(repository.load().devices.length, 0);
-  assert.equal(device.writes.length, 0);
+  assert.deepEqual(device.writes.map(w => [...w.bytes.slice(3, 6)]), [[128, 128, 128]]);
 });
 
 test("rename is global, cancellation is inert, duplicate names fail, and blank regenerates a name", async () => {
@@ -457,7 +457,7 @@ test("Unnamed KBX5 waits for an explicit test, then initializes once per connect
   await light.color("#ffffff", 50);
   await light.off();
   assert.deepEqual(frames().slice(2), [
-    "41000000000000000000", "00555555000000000000", "002b2b2b000000000000", "00000000000000000000"
+    "41000000000000000000", "002b2b2b000000000000", "00555555000000000000", "002b2b2b000000000000", "00000000000000000000"
   ]);
   await manager.disconnectAll();
 });

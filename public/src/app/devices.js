@@ -59,7 +59,7 @@ export function createDevices({ repository, adapter, registry, settings = create
     retries.start(id, device, verify);
   }
 
-  function adopt(device, connection) {
+  function adopt(device, connection, replacement = false) {
     const member = monitored.get(device.id);
     if (member?.recovering) {
       member.failures = 0;
@@ -75,6 +75,12 @@ export function createDevices({ repository, adapter, registry, settings = create
     });
     const entry = { device, connection, unsubscribe };
     entries.set(device.id, entry);
+    if (connection.getState().status === "connected") {
+      if (member) {
+        if (member.automatic) controller(connection).skipConnectionHint();
+        member.automatic = true;
+      } else if (!replacement) controller(connection).sync();
+    }
   }
   async function retire(connection) {
     if (connection) retiring.add(connection);
@@ -300,7 +306,7 @@ export function createDevices({ repository, adapter, registry, settings = create
         closed = true;
         unwatch();
         editor = null;
-        if (!reuse) adopt(device, connection);
+        if (!reuse) adopt(device, connection, !!replacement);
         if (replacement) {
           cancelRestore(replacement.originalId);
           void retire(entries.get(replacement.originalId)?.connection);
@@ -376,15 +382,19 @@ export function createDevices({ repository, adapter, registry, settings = create
       return retries.state(id) ?? entries.get(id)?.connection.getState() ?? { status: "disconnected" };
     },
     monitor(id, restore) {
-      monitored.set(id, { restore, failures: 0, recovering: false });
-      if (entries.get(id)?.connection.getState().status !== "connected") restoreMember(id);
+      const connected = entries.get(id)?.connection.getState().status === "connected";
+      monitored.set(id, { restore, failures: 0, recovering: false, automatic: connected });
+      if (!connected) restoreMember(id);
     },
     stopMonitoring() {
       monitored.clear();
       retries.clear();
     },
     retry(id) {
-      if (monitored.has(id) && retries.state(id)?.status === "failed") restoreMember(id);
+      if (monitored.has(id) && retries.state(id)?.status === "failed") {
+        monitored.get(id).automatic = false;
+        restoreMember(id);
+      }
     },
     retain(ids) {
       for (const id of new Set([...entries.keys(), ...monitored.keys()])) {
@@ -415,6 +425,7 @@ export function createDevices({ repository, adapter, registry, settings = create
           return prepare(device, false, token, replacement);
         }
         if (monitored.has(id) && entries.get(id)?.connection.getState().status !== "connected") {
+          monitored.get(id).automatic = false;
           restoreMember(id, device);
           return;
         }

@@ -208,9 +208,9 @@ KING BLADE X10 V 的型號與協定 ID 都是 `kbx5`。裝置名稱前綴為 KBX
 
 ### D02 燈光控制
 
-- devices.light(id) 回傳該連線的控制器，未連線時回傳 null。候選測色與正式控制共用同一連線的 writer。測色成功後記住測試色，供 identify() 還原。測色和閃爍均停用定期重送。
-- 每次進區建立 createGroupLights()，以 reconcile(Map) 同步已連線成員，依裝置 ID 記住已提示的手燈。編輯及切換語言保留此實例，leave() 取消效果並清除狀態，不送熄燈。
-- target 分為 idle、color（HEX 與亮度）、off。color(hex, brightness) 或 off() 更新目標，取消各支手燈的舊效果與待送指令。首次連線時 idle 和 color 閃兩次，off 直接熄燈。重連直接同步目標，idle 視為熄燈。
+- devices.light(id) 回傳該連線的控制器，未連線時回傳 null。候選測色與正式控制共用同一連線的 writer。首頁儲存成功後以 idle 同步，結束測色並播放連線提示。測色和閃爍均停用定期重送。
+- 每次進區建立 createGroupLights()，以 reconcile(Map) 同步已連線成員，每條連線的控制器記住是否仍需提示，沿用首頁連線時不重播。編輯及切換語言保留此實例，leave() 取消效果並清除狀態，不送熄燈。
+- target 分為 idle、color（HEX 與亮度）、off。color(hex, brightness) 或 off() 更新目標，取消各支手燈的舊效果與待送指令。首次連線或手動重連時 idle 和 color 閃兩次，off 直接熄燈。自動重連直接同步目標，idle 視為熄燈。
 - 辨識閃三次。每次使用 50% 白光，每次寫入成功後等待 300 毫秒才切換。最後一次滅燈後，有顏色目標才回寫。取消時使舊計時器與非同步結果失效。
 
 ### D03 快選區工作階段

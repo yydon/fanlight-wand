@@ -39,10 +39,34 @@ async function setup(ids, delay = 0) {
   return { clock, bluetooth, devices, settings, enter, ...sticks };
 }
 
+test("T05: entering mid-hint finishes the home pulses once, reentry stays dark", async () => {
+  const { a, enter, devices, clock } = await setup(["a"]);
+  await devices.reconnect("a");
+  await clock.advance(150);
+  const session = enter();
+  await clock.advance(1200);
+  assert.deepEqual(a.writes.map(w => [w.at, ...w.bytes.slice(3, 6)]), [
+    [0, 128, 128, 128], [300, 0, 0, 0], [600, 128, 128, 128], [900, 0, 0, 0]
+  ]);
+  session.leave();
+  const next = enter();
+  await clock.advance(1500);
+  assert.equal(a.attempts.length, 1);
+  assert.deepEqual(a.writes.slice(4).map(w => [...w.bytes.slice(3, 6)]), [[0, 0, 0]]);
+  next.leave();
+});
+
 test("T15: retained and restored models get the same command, outside stick released", async () => {
   const { a, b, c, enter, devices, clock, bluetooth } = await setup(["a", "b"]);
   await devices.reconnect("a");
   await devices.reconnect("c");
+  await clock.advance(1200);
+  for (const device of [a, c]) {
+    assert.deepEqual(device.writes.map(w => [w.at, ...w.bytes.slice(3, 6)]), [
+      [0, 128, 128, 128], [300, 0, 0, 0], [600, 128, 128, 128], [900, 0, 0, 0]
+    ]);
+    device.writes.length = 0;
+  }
   const session = enter();
   session.off();
   await clock.advance(0);
