@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 import { FakeClock } from "../fakes/clock.mjs";
 import { FakeBluetooth, FakeDevice } from "../fakes/bluetooth.mjs";
-import { choose, restore, connect, send, describe } from "../../public/connection-test/ble.js";
+import { choose, restore, connect, send } from "../../public/connection-test/ble.js";
 
 test("restore only by exact ID, without opening chooser", async () => {
   const device = { id: "saved" };
@@ -23,7 +23,7 @@ for (const [model, method, expected] of [
     const api = new FakeBluetooth();
     const device = new FakeDevice(new FakeClock(), {
       id: model,
-      name: model === "KING BLADE X10 V" ? "KBX5_test" : model,
+      name: model === "KING BLADE X10 V" ? "KBX5_test" : model === "QWER" ? "BLS-QWER_test" : model,
       service: model === "QWER" ? "8ec91001-f315-4f60-9fb8-838830daea50" : "00000000-0000-1000-8000-00805f9b34fb",
       characteristic: model === "QWER" ? "8ec91002-f315-4f60-9fb8-838830daea50" : "00000000-0000-1000-8000-00805f9b34fb",
       properties: { write: method === "writeValueWithResponse", writeWithoutResponse: method === "writeValueWithoutResponse" }
@@ -32,7 +32,8 @@ for (const [model, method, expected] of [
     const ready = await connect(await choose(api));
     assert.equal(ready.model, model);
     assert.ok(api.requests[0].optionalServices.includes(device.service));
-    assert.equal(api.requests[0].acceptAllDevices, true);
+    assert.equal(api.requests[0].acceptAllDevices, undefined);
+    assert.ok(api.requests[0].filters.some(filter => device.name.startsWith(filter.namePrefix)));
     assert.equal(await restore(api, model), device);
     assert.equal(device.writes.length, model === "KING BLADE X10 V" ? 1 : 0);
     await send(ready.channel, ready.model, 255);
@@ -80,11 +81,6 @@ for (const service of ["unknown-service", "00000000-0000-1000-8000-00805f9b34fb"
     });
     await assert.rejects(connect(device));
     assert.equal(device.writes.length, 0);
-    device.gatt.getPrimaryServices = async () => [{ uuid: service,
-      getCharacteristics: async () => [{ uuid: "characteristic-1" }, { uuid: "characteristic-2" }] }];
-    assert.deepEqual(await describe(device), { name: "Unknown lamp", services: [{ uuid: service, characteristics: ["characteristic-1", "characteristic-2"] }] });
-    device.gatt.getPrimaryServices = async () => { throw new DOMException("Denied", "SecurityError"); };
-    assert.deepEqual((await describe(device)).services, []);
   });
 }
 test("cancelled identification does not initialize KING BLADE", async () => {
@@ -96,13 +92,13 @@ test("cancelled identification does not initialize KING BLADE", async () => {
   assert.equal(device.writes.length, 0);
 });
 
-test("diagnostics retain service IDs when characteristics cannot be read", async () => {
-  const device = { name: "Unknown", gatt: { getPrimaryServices: async () => [
-    { uuid: "service-1", getCharacteristics: async () => { throw new DOMException("Denied", "SecurityError"); } },
-    { uuid: "service-2", getCharacteristics: async () => [{ uuid: "characteristic-2" }] }
-  ] } };
-  assert.deepEqual(await describe(device), { name: "Unknown", services: [
-    { uuid: "service-1", characteristics: null },
-    { uuid: "service-2", characteristics: ["characteristic-2"] }
-  ] });
+test("probe chooser excludes unnamed and unrelated devices even with a shared service", async () => {
+  let options;
+  await choose({ requestDevice: async value => { options = value; } });
+  assert.deepEqual(options.filters, [
+    { namePrefix: "BLS-QWER" }, { namePrefix: "NMIXX" }, { namePrefix: "KBX5" }
+  ]);
+  for (const name of [undefined, "", "Unknown", "Headphones"]) {
+    assert.equal(options.filters.some(filter => name?.startsWith(filter.namePrefix)), false);
+  }
 });

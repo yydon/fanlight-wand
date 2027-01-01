@@ -1,5 +1,4 @@
 export default {
-  "probeUuidHelp": "僅能顯示瀏覽器已授權讀取的 Service UUID 與 Characteristic UUID。",
   "probeUnavailable": "無法取得",
   "probeDeviceName": "裝置名稱",
   "probeUnknown": "無法唯一辨識此裝置的型號，未送出控制指令。",

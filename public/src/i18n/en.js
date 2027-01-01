@@ -1,5 +1,4 @@
 export default {
-  "probeUuidHelp": "Only service and characteristic UUIDs authorized by the browser can be read.",
   "probeUnavailable": "Unavailable",
   "probeDeviceName": "Device name",
   "probeUnknown": "The device model could not be uniquely identified. No control command was sent.",

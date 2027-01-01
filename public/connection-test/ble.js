@@ -6,23 +6,11 @@ import { createDetector } from "../src/bluetooth/detector.js";
 import { createBluetoothAdapter } from "../src/bluetooth/adapter.js";
 const registry = createRegistry();
 export function choose(bluetooth) {
-  return bluetooth.requestDevice({ acceptAllDevices: true,
+  // Service UUIDs can be shared by unknown devices; require a known name here.
+  const prefixes = new Set(registry.listProfiles().flatMap(profile => profile.discovery.namePrefixes));
+  return bluetooth.requestDevice({ filters: [...prefixes].map(namePrefix => ({ namePrefix })),
     optionalServices: registry.requestOptions().optionalServices });
 }
-export async function describe(device) {
-  const services = [];
-  try {
-    for (const service of await device.gatt.getPrimaryServices()) {
-      const entry = { uuid: service.uuid, characteristics: null };
-      services.push(entry);
-      try {
-        entry.characteristics = (await service.getCharacteristics()).map(item => item.uuid);
-      } catch { /* Keep the service UUID when its characteristics are inaccessible. */ }
-    }
-  } catch { /* The browser may not authorize unknown services. */ }
-  return { name: device.name || "", services };
-}
-
 export async function restore(bluetooth, id) {
   if (!id || typeof bluetooth.getDevices !== "function") return null;
   return (await bluetooth.getDevices()).find(device => device.id === id) ?? null;

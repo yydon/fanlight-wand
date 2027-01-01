@@ -1,5 +1,5 @@
 // This worker controls only /connection-test/ and never caches Bluetooth data.
-const name = `fanlight-wand-connection-test-v8:${self.registration.scope}`;
+const name = `fanlight-wand-connection-test-v10:${self.registration.scope}`;
 const url = path => new URL(path, self.registration.scope).href;
 const assets = ["./index.html", "./probe.js", "./ble.js", "../styles/base.css", "../src/ui/credits.js",
   "../src/bluetooth/registry.js", "../src/bluetooth/detector.js", "../src/bluetooth/adapter.js",

@@ -185,7 +185,7 @@ python3 -m http.server 8443 --bind [IP] --directory public \
 
 ## 手燈連線測試
 
-開啟 [本機測試頁](http://localhost:8000/connection-test/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。選取裝置後自動辨識型號，再測試藍光與熄燈。無法辨識或型號不唯一時，不送出控制指令，顯示裝置名稱、可讀取的 Service UUID 與各服務底下的 Characteristic UUID。瀏覽器可能不允許讀取未知服務或特徵值。測試頁保存一個取回用的裝置 ID；清除後可改測其他裝置。離線時請直接重開同一個 `/connection-test/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
+開啟 [本機測試頁](http://localhost:8000/connection-test/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。手動選取清單僅顯示名稱以 `BLS-QWER`、`NMIXX` 或 `KBX5` 開頭的裝置，排除無名稱及其他名稱的裝置；已改名而不符合前綴的手燈也不會列出。選取後仍會驗證服務與控制通道、自動辨識型號，再測試藍光與熄燈。無法辨識或型號不唯一時，不送出控制指令，顯示裝置名稱與辨識失敗提示。測試頁保存一個取回用的裝置 ID；清除後可改測其他裝置。離線時請直接重開同一個 `/connection-test/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
 
 ### Windows Chrome 授權取回設定
 

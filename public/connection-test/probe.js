@@ -1,6 +1,6 @@
 import { addCredits } from "../src/ui/credits.js";
 import { t, setupLanguage } from "../src/i18n/index.js";
-import { choose, restore, connect, send, describe } from "./ble.js";
+import { choose, restore, connect, send } from "./ble.js";
 
 const el = id => document.getElementById(id);
 const bluetooth = navigator.bluetooth;
@@ -29,15 +29,8 @@ function render() {
   el("disconnect").disabled = !device;
   el("clear").disabled = busy || !!device;
   el("device-details").hidden = !details;
-  if (details) el("device-details").textContent = [
-    t("probeDeviceName") + ": " + (details.name || t("probeUnavailable")),
-    ...(details.services.length ? details.services.flatMap(service => [
-      "Service UUID: " + service.uuid,
-      "  Characteristic UUID: " + (service.characteristics?.join(", ") || t("probeUnavailable"))
-    ]) : ["Service UUID: " + t("probeUnavailable"),
-      "Characteristic UUID: " + t("probeUnavailable")]),
-    t("probeUuidHelp")
-  ].join("\n");
+  if (details) el("device-details").textContent =
+    t("probeDeviceName") + ": " + (details.name || t("probeUnavailable"));
 }
 
 function disconnect() {
@@ -79,21 +72,12 @@ async function run(action) {
       log("noRecord", model);
       return;
     }
-    details = { name: selected.name, services: [] };
+    details = { name: selected.name };
     device = selected;
     device.addEventListener("gattserverdisconnected", disconnect);
     render();
     if (baseline) log(baseline === device.id ? "same" : "different", selected.name || "");
-    let ready;
-    try {
-      ready = await connect(selected, () => token === generation);
-    } catch (error) {
-      if (token === generation) {
-        const info = await describe(selected);
-        if (token === generation) details = info;
-      }
-      throw error;
-    }
+    const ready = await connect(selected, () => token === generation);
     if (token !== generation) {
       if (device !== selected) selected.gatt.disconnect();
       return;
