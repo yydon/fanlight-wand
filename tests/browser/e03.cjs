@@ -91,8 +91,6 @@ async function run(browser, width, height, lang) {
   assert.equal(await app.locator(".zone-devices .device-card").count(), 12);
   assert.ok(await app.locator(".members h2").evaluate(el => el.getBoundingClientRect().top < innerHeight / 2));
   assert.match(await app.locator(".connection-count").textContent(), /0 \/ 12/);
-  await tap(".back-presets");
-  assert.ok(await app.locator(".palette h2").evaluate(el => el.getBoundingClientRect().top < innerHeight / 2));
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
   const manage = app.locator(".members h2 + button");
   await manage.scrollIntoViewIfNeeded();

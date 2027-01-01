@@ -137,8 +137,7 @@ body { padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-a
 }
 .status-link { background: #23223f; border: 1px solid #494174; font-size: .9rem; }
 .all-off { background: #413956; border: 1px solid #746a94; }
-.back-presets { margin-top: .7rem; }
-.members h2, .palette h2 { scroll-margin-top: .75rem; }
+.members h2 { scroll-margin-top: .75rem; }
 .device-card [data-state]::before {
   content: ""; display: inline-block; width: .6rem; height: .6rem;
   margin-right: .45rem; background: #bebbd6; border-radius: 50%;

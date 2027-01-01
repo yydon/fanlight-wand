@@ -209,7 +209,6 @@ export default {
   "blue": "測試藍光",
   "nextColor": "下一色",
   "allOff": "全部熄燈",
-  "backToPresets": "回到快速按鈕",
   "connectionCount": "已連線 {count} / {total}",
   "off": "熄燈",
   "verify": "請目視確認顏色。中斷連線不會主動熄燈。",

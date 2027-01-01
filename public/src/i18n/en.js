@@ -209,7 +209,6 @@ export default {
   "blue": "Test blue",
   "nextColor": "Next color",
   "allOff": "All off",
-  "backToPresets": "Back to presets",
   "connectionCount": "{count} / {total} connected",
   "off": "Turn off",
   "verify": "Check the color on the stick. Disconnecting does not send an off command.",

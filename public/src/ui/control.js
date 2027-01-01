@@ -6,7 +6,7 @@ export function renderControl(root, zone, session, actions) {
   root.innerHTML = `
     <div class="control-heading"><h1></h1></div>
     <section class="palette">
-      <div class="palette-title"><h2 tabindex="-1">${t("presets")}</h2></div>
+      <div class="palette-title"><h2>${t("presets")}</h2></div>
       <div class="preset-grid"></div>
     </section>
     <section class="members"><div class="control-heading"><h2 tabindex="-1">${t("members")}</h2></div><div class="zone-devices"></div></section>
@@ -31,12 +31,11 @@ export function renderControl(root, zone, session, actions) {
     session.off();
     highlight();
   });
-  function jump(selector) {
-    const heading = root.querySelector(selector);
+  const status = button("", () => {
+    const heading = root.querySelector(".members h2");
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: "start" });
-  }
-  const status = button("", () => jump(".members h2"), "status-link");
+  }, "status-link");
   status.innerHTML = '<span class="connection-count" role="status"></span>';
   status.title = t("members");
   off.className = "all-off";
@@ -46,8 +45,6 @@ export function renderControl(root, zone, session, actions) {
   }, "next-color");
   next.disabled = !zone.presets.length;
   root.querySelector(".control-dock").append(status, next, off);
-  const returnToColors = button(t("backToPresets"), () => jump(".palette h2"), "back-presets");
-  root.querySelector(".members .control-heading").after(returnToColors);
   const buttons = zone.presets.map(preset => {
     const control = button("", () => {
       session.select(preset.id);
