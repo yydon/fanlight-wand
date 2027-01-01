@@ -1,7 +1,7 @@
 import { renderReleaseNotes } from "./ui/release-notes.js";
 import { addCredits } from "./ui/credits.js";
 import release from "./release.js";
-import { showReleaseNotice, watchUpdates } from "./app/updates.js";
+import { showReleaseNotice, watchUpdates, currentVersionHash } from "./app/updates.js";
 import { prepareOffline } from "./app/offline.js";
 import { hasAdGuard } from "./app/content-filter.js";
 import { t, setupLanguage } from "./i18n/index.js";
@@ -338,8 +338,16 @@ function leaveForUpdate() {
 }
 
 async function start() {
+  let hash;
+  function showHash() {
+    if (typeof hash === "string" && /^[a-f0-9]{6,}$/.test(hash)) {
+      document.getElementById("app-version").textContent =
+        `v${release.version} (${hash.slice(0, 6)}) · ${release.date}`;
+    }
+  }
   try {
-    await showReleaseNotice();
+    hash = await showReleaseNotice();
+    showHash();
   } catch {
     errorBox.textContent = t("updateError");
   }
@@ -347,6 +355,12 @@ async function start() {
   navigation.open({ type: "home" });
 
   const registration = await prepareOffline();
+  if (!hash) {
+    try {
+      hash = await currentVersionHash(registration);
+      showHash();
+    } catch { /* Keep release information visible when the worker is unavailable. */ }
+  }
   const ready = !!registration;
   const key = ready ? "ready" : "unavailable";
   document.getElementById("offline").dataset.i18n = key;

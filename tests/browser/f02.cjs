@@ -79,7 +79,8 @@ async function updateTest(browser, reopen) {
   await page.goto(app);
   await page.waitForSelector('#offline[data-ok="true"]', { state: "attached" });
   const { default: current } = await import("../../public/src/release.js");
-  const originalInfo = `v${current.version} · ${current.date}`;
+  const originalHash = (await readFile(path.join(root, "sw.js"), "utf8")).match(/const version = "([a-f0-9]+)"/)[1];
+  const originalInfo = `v${current.version} (${originalHash.slice(0, 6)}) · ${current.date}`;
   assert.equal(await page.locator("#app-version").innerText(), originalInfo);
   const chinese = await page.evaluate(html => {
     const template = document.createElement("template");
@@ -185,7 +186,11 @@ async function updateTest(browser, reopen) {
   await page.reload();
   await page.locator(".zone").waitFor();
   assert.equal(await page.locator("#announcement").isVisible(), false);
-  assert.equal(await page.locator("#app-version").innerText(), "v9.8.7 · 2030-01-02");
+  const activeHash = await page.evaluate(async () => {
+    const key = (await caches.keys()).find(name => name.startsWith("fanlight-wand-state:"));
+    return (await (await (await caches.open(key)).match(new URL(".app-version", location.href))).json()).current;
+  });
+  assert.equal(await page.locator("#app-version").innerText(), `v9.8.7 (${activeHash.slice(0, 6)}) · 2030-01-02`);
   assert.deepEqual(errors, []);
   console.log("T25 passed:", reopen ? "offline reopening after deferral" : "active control and unsaved drafts");
   await context.close();

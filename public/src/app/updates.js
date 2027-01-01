@@ -39,13 +39,21 @@ export async function showReleaseNotice() {
   const worker = navigator.serviceWorker?.controller;
   if (!worker) return;
   const state = await request(worker, "status");
-  if (!state.notice) return;
+  if (!state.notice) return state.current;
   const notice = document.getElementById("announcement");
   await new Promise(resolve => {
     notice.addEventListener("close", resolve, { once: true });
     notice.showModal();
   });
   await request(worker, "acknowledge", state.current);
+  return state.current;
+}
+
+export async function currentVersionHash(registration) {
+  const worker = navigator.serviceWorker?.controller ?? registration?.active;
+  if (!worker) return null;
+  const state = await request(worker, "status");
+  return state.current;
 }
 
 export function watchUpdates(registration, leave) {
