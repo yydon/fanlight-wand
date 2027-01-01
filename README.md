@@ -143,6 +143,8 @@ node scripts/cache-assets.mjs
 node scripts/cache-assets.mjs --check
 ```
 
+文字檔案由 `.gitattributes` 固定使用 LF 換行，確保 Windows 與 Linux checkout 後的內容及快取 hash 一致。完整性清單依檔案的實際位元組計算，請勿讓編輯器或部署工具轉換成 CRLF。既有工作目錄若仍含 CRLF，先保留未提交修改，再將文字檔轉為 LF 並重新產生清單；可用 `git ls-files --eol` 檢查。
+
 部署前請建立 `scripts/deployment.env`，設定目標目錄的絕對路徑。此檔由 Bash 載入，已列入 `.gitignore`。例如：
 
 ```bash
