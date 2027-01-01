@@ -44,7 +44,7 @@ export default {
   "helpSupportedModels": "Supported light sticks",
   "addDeviceGuide": "Turn on Bluetooth and put the light stick in pairing mode.\n\nOn Home, tap “Add light stick”, select the device, check its model and name, then save.\n\nUse “Identify” to flash one connected stick if several share a name.",
   "newGroupGuide": "Tap “New group”, enter a name, select at least one stick and save.\n\nA stick can belong to several groups, each with its own presets.",
-  "editPresetsGuide": "Open a group, tap “Edit presets” and add a preset.\n\nChoose a color with the picker or a six-digit hex code, adjust brightness and save.\n\nConnected sticks preview your changes live.",
+  "editPresetsGuide": "Open a group and tap the wrench next to “Color presets” to manage presets. If there are none, tap “Add preset”.\n\nChoose a color with the picker or a six-digit hex code, adjust brightness and save.\n\nConnected sticks preview your changes live.",
   "helpControl": "Change colors and turn lights off",
   "helpControlGuide": "Tap a preset to change the color of all light sticks in the group.\n\nTap “Next color” at the bottom to cycle through preset colors and brightness levels. If you haven’t selected a preset, the cycle starts with the first one. After the last preset, it returns to the first.\n\nTo turn off the lights, tap “All off” in the group and check that the lights are off. Disconnecting does not turn them off.\n\nYour sticks stay connected when you return home. Tap “Disconnect all” on Home to end all connections.",
   "helpPwa": "Open Fanlight Wand on your phone",

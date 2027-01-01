@@ -5,14 +5,28 @@ import { button, iconButton } from "./home.js";
 export function renderControl(root, zone, session, actions) {
   root.innerHTML = `
     <div class="control-heading"><h1></h1></div>
-    <section class="palette"><h2 tabindex="-1">${t("presets")}</h2><div class="preset-grid"></div></section>
+    <section class="palette">
+      <div class="palette-title"><h2 tabindex="-1">${t("presets")}</h2></div>
+      <div class="preset-grid"></div>
+    </section>
     <section class="members"><div class="control-heading"><h2 tabindex="-1">${t("members")}</h2></div><div class="zone-devices"></div></section>
     <div class="off-bar"><div class="control-dock"></div></div>`;
   root.querySelector("h1").textContent = zone.name;
   root.prepend(button(t("back"), actions.back, "quiet"));
   const grid = root.querySelector(".preset-grid");
-  if (!zone.presets.length) grid.textContent = t("none");
-  grid.after(button(t(zone.presets.length ? "editPresets" : "addPreset"), actions.presets, "manage-presets"));
+  if (zone.presets.length) {
+    const edit = button("", actions.presets, "manage-presets");
+    edit.title = t("editPresets");
+    edit.setAttribute("aria-label", edit.title);
+    edit.innerHTML = `<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+      <path d="M21.5 6.5 17 11l-4-4 4.5-4.5a6 6 0 0 0-7.3 7.3l-7.5 7.5a2.83 2.83 0 0 0 4 4l7.5-7.5a6 6 0 0 0 7.3-7.3Z"/>
+    </svg>`;
+    root.querySelector(".palette-title").append(edit);
+  } else {
+    grid.textContent = t("none");
+    grid.after(button(t("addPreset"), actions.presets, "manage-presets"));
+  }
   const off = button(t("allOff"), () => {
     session.off();
     highlight();
