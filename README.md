@@ -21,7 +21,7 @@
 1. 開啟手燈配對模式，從首頁點「新增手燈」並選取裝置。若型號唯一，確認名稱後按「儲存」。留空會自動編號。相同裝置再次加入時會沿用已儲存的記錄。
 2. 若仍無法唯一辨識或需要「修正型號」，選擇型號與測試顏色，按「送出測試色」。目視確認正確後勾選確認，再按「儲存」。改變型號、測試色或中途斷線後需要重新測試。
 3. 修改名稱或修正型號會套用到所有快選區。點「忘記手燈」、勾選確認並儲存後，所有快選區會自動移除這支手燈，保留區名與預設色。進入沒有手燈的快選區時，依提示新增或選擇手燈。只想結束連線時請使用「中斷連線」。
-4. 「連線測試」頁面另存每種型號的測試 ID。忘記正式記錄不會清除該測試 ID 或撤銷瀏覽器授權。
+4. 「連線測試」頁面保存一個取回用的裝置 ID，並保留各型號的匯入紀錄。忘記正式記錄不會清除該測試 ID 或撤銷瀏覽器授權。
 
 ## 辨識與首次連線提示
 
@@ -183,7 +183,7 @@ python3 -m http.server 8443 --bind [IP] --directory public \
 
 ## 手燈連線測試
 
-開啟 [本機測試頁](http://localhost:8000/connection-test/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。選定對應型號後手動連線，測試藍光與熄燈。離線時請直接重開同一個 `/connection-test/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
+開啟 [本機測試頁](http://localhost:8000/connection-test/) 或以手機 HTTPS 網址進入首頁的「手燈連線測試」。選取裝置後自動辨識型號，再測試藍光與熄燈。無法辨識或型號不唯一時，不送出控制指令，顯示裝置名稱、可讀取的 Service UUID 與各服務底下的 Characteristic UUID。瀏覽器可能不允許讀取未知服務或特徵值。測試頁保存一個取回用的裝置 ID；清除後可改測其他裝置。離線時請直接重開同一個 `/connection-test/` 網址。詳見 [測試步驟與紀錄表](tests/manual/A02.md)。
 
 ### Windows Chrome 授權取回設定
 
@@ -192,7 +192,7 @@ python3 -m http.server 8443 --bind [IP] --directory public \
 1. 在網址列開啟 `chrome://flags/#enable-experimental-web-platform-features`，將 **Experimental Web Platform features** 設為 **Enabled**。
 2. 開啟 `chrome://flags/#enable-web-bluetooth-new-permissions-backend`，若此項存在，將它設為 **Enabled**。
 3. 按 **Relaunch** 重啟 Chrome，以相同瀏覽器設定檔及完整網址開啟「連線測試」頁面，確認操作紀錄顯示「支援查詢授權裝置」。
-4. 「手動選取」同一支手燈。若出現「ID 不同，保留原紀錄」，先記錄比對結果，再中斷連線、點「清除此型號的測試 ID」，重新手動選取，確認出現「測試 ID 已保存」。舊基準 ID 不會被自動覆蓋，保留舊 ID 可能導致授權清單無法匹配。
+4. 「手動選取」同一支手燈。若出現「ID 不同，保留原紀錄」，先記錄比對結果，再中斷連線、點「清除測試裝置 ID」，重新手動選取，確認出現「測試 ID 已保存」。舊基準 ID 不會被自動覆蓋，保留舊 ID 可能導致授權清單無法匹配。
 5. 中斷連線後點「取回已授權手燈」；成功後，再關閉並重開同一網址測試取回。
 
 實驗旗標的可用性可能隨 Chrome 版本改變；若找不到設定或仍無查詢介面，請使用「手動選取」重連。相關介面及旗標說明見 [Web Bluetooth 實作狀態](https://github.com/whatwg/bluetooth/blob/main/implementation-status.md)。
@@ -204,7 +204,7 @@ python3 -m http.server 8443 --bind [IP] --directory public \
 1. 在手機 Chrome 網址列開啟 `chrome://flags/#enable-experimental-web-platform-features`，將 **Experimental Web Platform features** 設為 **Enabled**。
 2. 開啟 `chrome://flags/#enable-web-bluetooth-new-permissions-backend`，若此項存在，將它設為 **Enabled**。
 3. 按 **Relaunch** 重啟 Chrome，重新開啟手機可存取的「連線測試」HTTPS 網址，確認操作紀錄顯示「支援查詢授權裝置」。每輪使用相同瀏覽器設定檔、主機及連接埠。
-4. 手動選取同一支手燈。若顯示「ID 不同，保留原紀錄」，先記錄結果，再中斷連線、清除此型號的測試 ID，重新手動選取並確認「測試 ID 已保存」。
+4. 手動選取同一支手燈。若顯示「ID 不同，保留原紀錄」，先記錄結果，再中斷連線、清除測試裝置 ID，重新手動選取並確認「測試 ID 已保存」。
 5. 中斷連線後點「取回已授權手燈」，再關閉並重開相同網址確認取回與 ID 比對結果。離線重開與控制另依 [連線測試步驟](tests/manual/A02.md) 驗證。
 
 若該 Chrome 版本找不到上述旗標，或重啟後仍無查詢介面，請使用「手動選取」重連，並將授權取回記為受阻。開啟旗標後另記一輪測試，保留原設定下的結果。

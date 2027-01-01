@@ -12,8 +12,9 @@
     button:disabled { opacity: .5; }
     #choose { background: #77f7dc; color: #101122; }
     .row > * { min-width: 0; }
-    #model, #disconnect { grid-column: 1 / -1; }
+    #disconnect { grid-column: 1 / -1; }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin: .75rem 0; }
+    #device-details { white-space: pre-wrap; overflow-wrap: anywhere; }
     #log { font-size: .9rem; overflow-wrap: anywhere; padding-left: 1.5rem; }
     #log li:first-child { color: #77f7dc; }
   </style>
@@ -27,13 +28,13 @@
   <h1 data-i18n="probe">手燈連線測試</h1>
   <section>
     <h2 data-i18n="step1">1　連接一支手燈</h2>
-    <p data-i18n="pair">確認實體型號並開啟配對模式。KING BLADE X10 V（KBX5）連線時會先送出初始化指令。按下顏色按鈕即可測試燈光。</p>
+    <p data-i18n="pair">開啟配對模式後選取裝置，系統會自動辨識型號。</p>
     <div class="row">
-      <select id="model" aria-label="手燈型號" data-label="model"><option>QWER</option><option>NMIXX</option><option>KING BLADE X10 V</option></select>
       <button id="choose" disabled data-i18n="choose">手動選取</button>
       <button id="restore" disabled data-i18n="restore">取回已授權手燈</button>
       <button id="disconnect" disabled data-i18n="disconnect">中斷連線</button>
     </div>
+    <p id="device-details" role="status" hidden></p>
     <p id="connection" role="status" data-i18n="disconnected">尚未連線</p>
     <div class="row">
       <button id="blue" disabled data-i18n="blue">測試藍光</button>
@@ -43,8 +44,8 @@
   </section>
   <section>
     <h2 data-i18n="step2">2　重開與離線測試</h2>
-    <p data-i18n="baseline">每種型號只在此瀏覽器保存一個測試 ID。重開本頁後先取回，若無法取回，請手動選取同一支手燈比對。</p>
-    <button id="clear" data-i18n="clear">清除此型號的測試 ID</button>
+    <p data-i18n="baseline">此頁保存一個測試裝置 ID，供取回與比對。測試另一支裝置前可先清除。</p>
+    <button id="clear" data-i18n="clear">清除測試裝置 ID</button>
     <dl>
       <div><dt data-i18n="source">載入來源</dt><dd id="source" data-i18n="network">網路或瀏覽器</dd></div>
       <div><dt data-i18n="cache">離線測試頁</dt><dd id="cache" data-i18n="preparing">準備中</dd></div>

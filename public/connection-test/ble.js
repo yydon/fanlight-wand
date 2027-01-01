@@ -1,25 +1,26 @@
 import { t } from "../src/i18n/index.js";
 import { startFrame, colorFrame } from "../src/bluetooth/protocols/kbx5.js";
 import kbx5 from "../src/bluetooth/profiles/kbx5.js";
-// Based on the control frames in ref/lightstick.1yeol.fans.har.
-const shared = "00000000-0000-1000-8000-00805f9b34fb";
-const profiles = {
-  [kbx5.name]: { prefix: kbx5.discovery.namePrefixes[0], service: kbx5.service, characteristic: kbx5.characteristic },
-  NMIXX: { prefix: "NMIXX", service: shared, characteristic: shared },
-  QWER: {
-    prefix: "BLS-QWER",
-    service: "8ec91001-f315-4f60-9fb8-838830daea50",
-    characteristic: "8ec91002-f315-4f60-9fb8-838830daea50"
-  }
-};
-
-export function choose(bluetooth, model) {
-  const { prefix, service } = profiles[model];
-  return bluetooth.requestDevice({
-    // The probe initializes KBX5 immediately, so exclude service-only NMIXX matches.
-    filters: model === kbx5.name ? [{ namePrefix: prefix }] : [{ namePrefix: prefix }, { services: [service] }],
-    optionalServices: [service]
-  });
+import { createRegistry } from "../src/bluetooth/registry.js";
+import { createDetector } from "../src/bluetooth/detector.js";
+import { createBluetoothAdapter } from "../src/bluetooth/adapter.js";
+const registry = createRegistry();
+export function choose(bluetooth) {
+  return bluetooth.requestDevice({ acceptAllDevices: true,
+    optionalServices: registry.requestOptions().optionalServices });
+}
+export async function describe(device) {
+  const services = [];
+  try {
+    for (const service of await device.gatt.getPrimaryServices()) {
+      const entry = { uuid: service.uuid, characteristics: null };
+      services.push(entry);
+      try {
+        entry.characteristics = (await service.getCharacteristics()).map(item => item.uuid);
+      } catch { /* Keep the service UUID when its characteristics are inaccessible. */ }
+    }
+  } catch { /* The browser may not authorize unknown services. */ }
+  return { name: device.name || "", services };
 }
 
 export async function restore(bluetooth, id) {
@@ -27,15 +28,15 @@ export async function restore(bluetooth, id) {
   return (await bluetooth.getDevices()).find(device => device.id === id) ?? null;
 }
 
-export async function connect(device, model) {
-  const profile = profiles[model];
-  const server = await device.gatt.connect();
-  const service = await server.getPrimaryService(profile.service);
-  const channel = await service.getCharacteristic(profile.characteristic);
-  const { write, writeWithoutResponse } = channel.properties;
-  if (!write && !writeWithoutResponse) throw new Error(t("notWritable"));
-  if (model === kbx5.name) await writeFrame(channel, startFrame());
-  return channel;
+export async function connect(device, isCurrent = () => true) {
+  const adapter = createBluetoothAdapter({ bluetooth: { requestDevice() {} }, secureContext: true });
+  const server = await adapter.connect(device);
+  const result = await createDetector({ adapter, registry })({ device, server });
+  if (result.status !== "matched") throw new Error(t("probeUnknown"));
+  if (!isCurrent()) throw new Error(t("disconnected"));
+  const { profile, characteristic: channel } = result.selected;
+  if (profile.id === kbx5.id) await writeFrame(channel, startFrame());
+  return { channel, model: profile.name };
 }
 
 async function frame(model, blue) {
